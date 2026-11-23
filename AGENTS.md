@@ -13,7 +13,7 @@ WriterCraft is an **ArtCraft-tier multi-persona authoring environment and AI wri
 |---|---|---|
 | `crates/writercraft-narrative` | L1 | Scene models, emotional valence math, TV Tropes taxonomies, beat sheet generator |
 | `crates/writercraft-core` | L1 | Calibre zero-lock connector, style guide linter, companion drafter, fleet book auditor, Fountain parser, scholar tools |
-| `crates/writercraft-mcp` | L2 | FastMCP 2024-11-05 stdio JSON-RPC server and port 14121 daemon |
+| `crates/writercraft-mcp` | L2 | FastMCP 2026-07-28 stdio JSON-RPC server and port 14121 daemon |
 | `crates/writercraft-app` | L3 | `writercraft` (eframe/egui native GUI with 5 workspaces) & `writercraft-cli` |
 
 ## Non-Negotiable Rules
