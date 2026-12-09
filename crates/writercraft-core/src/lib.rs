@@ -17,6 +17,7 @@ pub mod idiolect;
 pub mod readability;
 pub mod scholar;
 pub mod style_guide;
+pub mod wordfreq;
 
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -108,6 +109,32 @@ impl WriterEngine {
 
     pub fn audit_style_guide(&self, text: &str) -> style_guide::StyleAudit {
         style_guide::StyleLinter::lint(text)
+    }
+
+    /// Most frequent words in `text`. Set `filter_stopwords` to drop common
+    /// English function words; pass extra words through `extra_stopwords`.
+    pub fn word_frequency(
+        &self,
+        text: &str,
+        top: usize,
+        ignore_case: bool,
+        filter_stopwords: bool,
+        extra_stopwords: Option<&[String]>,
+    ) -> wordfreq::WordFreqReport {
+        let mut stops = if filter_stopwords {
+            wordfreq::default_stopwords()
+        } else {
+            Vec::new()
+        };
+        if let Some(extra) = extra_stopwords {
+            stops.extend(extra.iter().cloned());
+        }
+        let stops = if stops.is_empty() {
+            None
+        } else {
+            Some(stops.as_slice())
+        };
+        wordfreq::analyze(text, top, ignore_case, stops)
     }
 
     pub fn companion_draft_chapter(&self, req: &companion::ChapterDraftRequest) -> companion::ChapterDraftResponse {

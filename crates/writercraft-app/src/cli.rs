@@ -122,6 +122,26 @@ enum Commands {
     },
     /// Audit cross-book terminology and autonomy ladders across the 5 fleet books
     FleetHarmonize,
+    /// Most frequent words in one or more files (unicode-aware, apostrophes kept)
+    Freq {
+        /// Files to read (UTF-8)
+        files: Vec<PathBuf>,
+        /// How many words to report
+        #[arg(short, long, default_value_t = 20)]
+        top: usize,
+        /// Fold case so "The" and "the" count together
+        #[arg(long)]
+        ignore_case: bool,
+        /// Extra stopword file, one word per line
+        #[arg(long)]
+        stopwords: Option<PathBuf>,
+        /// Keep function words such as "the" and "and"
+        #[arg(long)]
+        keep_stopwords: bool,
+        /// Emit JSON instead of a text table
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -344,6 +364,49 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Commands::FleetHarmonize => {
             let report = engine.harmonize_fleet_corpus(repos_dir);
             println!("{}", serde_json::to_string_pretty(&report)?);
+        }
+        Commands::Freq {
+            files,
+            top,
+            ignore_case,
+            stopwords,
+            keep_stopwords,
+            json,
+        } => {
+            let mut joined = String::new();
+            for path in &files {
+                let text = fs::read_to_string(path)
+                    .map_err(|e| format!("cannot read {}: {}", path.display(), e))?;
+                joined.push_str(&text);
+                joined.push('\n');
+            }
+            let extra = stopwords
+                .as_deref()
+                .map(writercraft_core::wordfreq::load_stopwords_file);
+            let report =
+                engine.word_frequency(&joined, top, ignore_case, !keep_stopwords, extra.as_deref());
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else if report.top.is_empty() {
+                println!("(no words)");
+            } else {
+                let width = report
+                    .top
+                    .iter()
+                    .map(|row| row.word.chars().count())
+                    .max()
+                    .unwrap_or(0);
+                for row in &report.top {
+                    println!("{:>6}  {:<width$}", row.count, row.word, width = width);
+                }
+                println!(
+                    "-- {} tokens, {} counted, {} stopped, {} unique",
+                    report.total_tokens,
+                    report.counted_tokens,
+                    report.stopped_tokens,
+                    report.unique_words
+                );
+            }
         }
     }
     Ok(())

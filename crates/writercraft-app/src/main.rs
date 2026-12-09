@@ -107,6 +107,14 @@ pub struct WriterCraftApp {
 
     // Fleet Harmonization state
     fleet_harmonization: Option<writercraft_core::fleet_harmonizer::FleetHarmonizationReport>,
+
+    // Word frequency HUD state
+    show_wordfreq_panel: bool,
+    wordfreq_top: usize,
+    wordfreq_ignore_case: bool,
+    wordfreq_filter_stopwords: bool,
+    wordfreq_query: String,
+    wordfreq_report: Option<writercraft_core::wordfreq::WordFreqReport>,
 }
 
 impl WriterCraftApp {
@@ -183,6 +191,13 @@ impl WriterCraftApp {
             selected_essay_idx: 0,
 
             fleet_harmonization,
+
+            show_wordfreq_panel: false,
+            wordfreq_top: 15,
+            wordfreq_ignore_case: true,
+            wordfreq_filter_stopwords: true,
+            wordfreq_query: String::new(),
+            wordfreq_report: None,
         };
 
         // Preload initial chapter and calibre search if available
@@ -225,6 +240,170 @@ impl WriterCraftApp {
             self.active_chapter_analysis = Some(analysis);
             self.active_chapter_style_audit = Some(style_audit);
             self.active_continuation_scaffold = Some(scaffold);
+        }
+
+        self.refresh_wordfreq();
+    }
+
+    /// Recompute the cached word-frequency table for the loaded chapter.
+    ///
+    /// A wide slice (200 rows) is cached so the panel's top-N control is a
+    /// pure slice and never re-tokenizes a chapter per frame.
+    fn refresh_wordfreq(&mut self) {
+        let Some(text) = self.active_chapter_content.as_deref() else {
+            self.wordfreq_report = None;
+            return;
+        };
+        let report = self.engine.word_frequency(
+            text,
+            200,
+            self.wordfreq_ignore_case,
+            self.wordfreq_filter_stopwords,
+            None,
+        );
+        self.wordfreq_report = Some(report);
+    }
+
+    /// Right-hand word frequency panel: top words of the loaded chapter.
+    fn draw_wordfreq_panel(&mut self, ui: &mut egui::Ui) {
+        let chapter = self
+            .fleet_books
+            .get(self.selected_book_idx)
+            .and_then(|book| book.manifest.chapter_files.get(self.selected_chapter_idx))
+            .cloned()
+            .unwrap_or_else(|| "no chapter selected".to_string());
+
+        let mut close = false;
+        let mut recompute = false;
+        let mut top = self.wordfreq_top;
+        let mut ignore_case = self.wordfreq_ignore_case;
+        let mut filter_stopwords = self.wordfreq_filter_stopwords;
+        let mut query = self.wordfreq_query.clone();
+        let report = self.wordfreq_report.as_ref();
+
+        egui::Panel::right("wordfreq_hud")
+            .default_size(360.0)
+            .resizable(true)
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.heading("Word Frequency");
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.button("Close").clicked() {
+                            close = true;
+                        }
+                    });
+                });
+                ui.label(egui::RichText::new(chapter.as_str()).small());
+                ui.separator();
+
+                ui.horizontal(|ui| {
+                    ui.label("Show");
+                    ui.add(egui::Slider::new(&mut top, 5..=50));
+                    ui.label("words");
+                });
+                let a = ui.checkbox(&mut ignore_case, "Ignore case");
+                let b = ui.checkbox(&mut filter_stopwords, "Hide function words");
+                if a.changed() || b.changed() {
+                    recompute = true;
+                }
+                ui.horizontal(|ui| {
+                    ui.label("Filter");
+                    ui.text_edit_singleline(&mut query);
+                });
+
+                if let Some(report) = report {
+                    ui.separator();
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(format!("{} tokens", report.total_tokens));
+                        ui.weak("·");
+                        ui.label(format!("{} counted", report.counted_tokens));
+                        if report.stopped_tokens > 0 {
+                            ui.weak("·");
+                            ui.weak(format!("{} function words", report.stopped_tokens));
+                        }
+                        ui.weak("·");
+                        ui.label(format!("{} unique", report.unique_words));
+                    });
+                    ui.separator();
+
+                    if report.top.is_empty() {
+                        ui.label("No words in this chapter.");
+                        return;
+                    }
+
+                    let needle = query.trim().to_lowercase();
+                    let rows: Vec<&writercraft_core::wordfreq::WordFrequency> = report
+                        .top
+                        .iter()
+                        .filter(|row| {
+                            needle.is_empty() || row.word.to_lowercase().contains(&needle)
+                        })
+                        .collect();
+                    let max_count = report.top.first().map(|r| r.count).unwrap_or(1).max(1);
+                    let total = report.counted_tokens.max(1);
+
+                    if rows.is_empty() {
+                        ui.weak("No word matches the filter.");
+                        return;
+                    }
+
+                    egui::ScrollArea::vertical()
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            for row in rows.iter().take(top) {
+                                ui.horizontal(|ui| {
+                                    ui.add_sized(
+                                        [120.0, 18.0],
+                                        egui::Label::new(
+                                            egui::RichText::new(&row.word).monospace(),
+                                        )
+                                        .truncate(),
+                                    );
+                                    let (rect, _) = ui.allocate_exact_size(
+                                        egui::vec2(96.0, 12.0),
+                                        egui::Sense::hover(),
+                                    );
+                                    let painter = ui.painter();
+                                    painter.rect_filled(
+                                        rect,
+                                        3.0,
+                                        egui::Color32::from_rgb(51, 65, 85),
+                                    );
+                                    let mut filled = rect;
+                                    filled.set_width(
+                                        (rect.width() * row.count as f32 / max_count as f32)
+                                            .max(2.0),
+                                    );
+                                    painter.rect_filled(
+                                        filled,
+                                        3.0,
+                                        egui::Color32::from_rgb(168, 85, 247),
+                                    );
+                                    ui.label(
+                                        egui::RichText::new(row.count.to_string()).monospace(),
+                                    );
+                                    ui.weak(format!(
+                                        "{:.1}%",
+                                        100.0 * row.count as f32 / total as f32
+                                    ));
+                                });
+                            }
+                        });
+                } else {
+                    ui.separator();
+                    ui.label("Select a chapter in Fleet Books to see its word frequency.");
+                }
+            });
+
+        self.wordfreq_top = top;
+        self.wordfreq_ignore_case = ignore_case;
+        self.wordfreq_filter_stopwords = filter_stopwords;
+        self.wordfreq_query = query;
+        if close {
+            self.show_wordfreq_panel = false;
+        }
+        if recompute {
+            self.refresh_wordfreq();
         }
     }
 
@@ -316,6 +495,17 @@ impl WriterCraftApp {
     fn run_command(&mut self, id: &str) {
         match id {
             "fleet" => self.active_workspace = ActiveWorkspace::FleetStudio,
+            "freq" => {
+                self.show_wordfreq_panel = !self.show_wordfreq_panel;
+                if self.show_wordfreq_panel {
+                    self.refresh_wordfreq();
+                }
+                self.status_msg = if self.show_wordfreq_panel {
+                    "Word frequency panel shown.".to_string()
+                } else {
+                    "Word frequency panel hidden.".to_string()
+                };
+            }
             "calibre" => self.active_workspace = ActiveWorkspace::CalibreConnector,
             "cork" => self.active_workspace = ActiveWorkspace::CorkboardArcs,
             "screen" => self.active_workspace = ActiveWorkspace::ScreenplayFountain,
@@ -386,7 +576,7 @@ impl WriterCraftApp {
     }
 
     fn handle_keys(&mut self, ctx: &egui::Context) {
-        let (palette, shortcuts, export, new_doc, quit) = ctx.input(|i| {
+        let (palette, shortcuts, export, new_doc, quit, wordfreq) = ctx.input(|i| {
             let ctrl = i.modifiers.ctrl || i.modifiers.command;
             let shift = i.modifiers.shift;
             (
@@ -395,6 +585,7 @@ impl WriterCraftApp {
                 ctrl && i.key_pressed(egui::Key::E),
                 ctrl && i.key_pressed(egui::Key::N),
                 ctrl && i.key_pressed(egui::Key::Q),
+                ctrl && shift && i.key_pressed(egui::Key::F),
             )
         });
         if quit {
@@ -408,6 +599,8 @@ impl WriterCraftApp {
             self.export_typst();
         } else if new_doc {
             self.run_command("new");
+        } else if wordfreq {
+            self.run_command("freq");
         }
     }
 
@@ -444,6 +637,7 @@ impl WriterCraftApp {
                                 ("Ctrl + N", "New screenplay draft in this session"),
                                 ("Ctrl + E", "Export the open chapter or screenplay to Typst"),
                                 ("Ctrl + K  /  Ctrl + Shift + P", "Command palette"),
+                                ("Ctrl + Shift + F", "Show or hide the word frequency panel"),
                                 ("F1  /  Ctrl + /", "This shortcut list"),
                                 ("Ctrl + Q", "Quit"),
                             ] {
@@ -523,6 +717,7 @@ impl WriterCraftApp {
             ("Open screenplay", "screen"),
             ("Open scholar", "scholar"),
             ("Open delectations", "essays"),
+            ("Toggle word frequency panel", "freq"),
             ("Sync fleet books and Calibre", "sync"),
             ("Export Typst", "export"),
             ("New screenplay draft", "new"),
@@ -753,6 +948,18 @@ impl eframe::App for WriterCraftApp {
                         self.is_dark_theme = false;
                         ui.close();
                     }
+                    ui.separator();
+                    let mut show = self.show_wordfreq_panel;
+                    if ui
+                        .checkbox(&mut show, "Word Frequency panel    Ctrl+Shift+F")
+                        .changed()
+                    {
+                        self.show_wordfreq_panel = show;
+                        if show {
+                            self.refresh_wordfreq();
+                        }
+                        ui.close();
+                    }
                 });
                 ui.menu_button("Narrative", |ui| {
                     if ui.button("Romance beat sheet").clicked() {
@@ -894,6 +1101,10 @@ impl eframe::App for WriterCraftApp {
         });
 
         // 2. Active Workspace Views
+        if self.show_wordfreq_panel {
+            self.draw_wordfreq_panel(ui);
+        }
+
         match self.active_workspace {
             // ==========================================
             // WORKSPACE 1: FLEET BOOKS STUDIO (INTERACTIVE)
@@ -2133,6 +2344,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "CraftDelectationsLibrary",
                 "EpistemicKnowledgeMatrix",
                 "CharacterIdiolectProfiler",
+                "WordFrequencyAnalysis",
                 "FleetEpistemicHarmonizer"
             ]
         });

@@ -30,6 +30,13 @@ writercraft-cli lint on-metacraft/chapters/01-the-breach.md
 
 # Synthesize 3-beat dialectic continuation scaffold
 writercraft-cli continue on-metacraft 01-the-breach.md
+
+# Most frequent words in a chapter (function words hidden by default)
+writercraft-cli freq on-metacraft/chapters/01-the-breach.md --top 20
+
+# Count every token, or fold case, or emit JSON
+writercraft-cli freq on-metacraft/chapters/01-the-breach.md --keep-stopwords
+writercraft-cli freq on-metacraft/chapters/01-the-breach.md --ignore-case --json
 ```
 
 ### AI Writing Companion & Staged Syndication
@@ -92,6 +99,7 @@ All tools are callable over stdio (`writercraft-mcp --stdio`) or via port `14121
 | `writercraft_tropes` | None | Queries TV Tropes and story mechanics index. |
 | `writercraft_parse_fountain` | `text` | Parses Fountain screenplay text, returning scenes, character dialogue word share, and run-time estimates. |
 | `writercraft_readability_audit` | `text` | Computes Flesch Reading Ease and Kincaid Grade Level. |
+| `writercraft_word_frequency` | `text`, `top`, `ignore_case`, `filter_stopwords` | Most frequent words: unicode-aware tokens, apostrophes kept, ties broken alphabetically. |
 | `writercraft_style_lint` | `text` | Scans for 35+ Claude-ese crutches, reflexive triads, and contrast frames. |
 | `writercraft_claim_audit` | `filename`, `text` | Extracts all `[construction: ...]` tags with line numbers. |
 | `writercraft_bibtex_parse` | `bib_content` | Parses BibTeX bibliography into structured citation keys. |

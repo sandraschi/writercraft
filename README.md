@@ -24,6 +24,7 @@ Installs the Windows app and the CLI (Start Menu shortcut, CLI on the user PATH)
 ### 1. 📚 Fleet Books Studio (Interactive Master-Detail)
 - **Fleet Corpus (5 Books)**: Interactive master-detail inspector for [`on-ai-takeover`](../on-ai-takeover), [`on-hyperwar`](../on-hyperwar), [`on-hyperart`](../on-hyperart), [`on-metacraft`](../on-metacraft), and [`on-hypermind`](../on-hypermind).
 - **Chapter Breakdown**: Word count, Flesch-Kincaid grade level, and open `[construction]` flags badge per chapter.
+- **Word Frequency Panel**: Dockable right-hand panel (View menu or Ctrl+Shift+F) listing the loaded chapter's most frequent words with proportion bars, top-N control, case folding, function-word filtering and a word filter. Backed by the same tokenizer as `writercraft-cli freq` and the `writercraft_word_frequency` MCP tool.
 - **Deep Chapter Analysis**: Flesch Reading Ease, reading band, line-level claim ledgers, and emotional tension rating $[-1.0, +1.0]$.
 - **Anti-Claude-ese & Rhetoric Audit**: Deterministic detection of 35+ signature AI tells (*loadbearing*, *delve*, *tapestry*, *testament to*, *nuanced*), reflexive triads ($A, B, \text{ and } C$), contrast frames (*not just X, but Y*), and cadence variation scoring.
 - **Continuation Engine**: 3-beat dialectic scaffolding (*Thesis Breach* $\to$ *Physical Firewall Collision* $\to$ *Irreversible Baseline*) targeting core book ladders.

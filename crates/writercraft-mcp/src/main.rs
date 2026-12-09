@@ -139,6 +139,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 }
                             },
                             {
+                                "name": "writercraft_word_frequency",
+                                "description": "Most frequent words in a manuscript text: unicode-aware tokens, apostrophes kept, optional stopword filtering, ties broken alphabetically",
+                                "inputSchema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "text": { "type": "string" },
+                                        "top": { "type": "integer" },
+                                        "ignore_case": { "type": "boolean" },
+                                        "filter_stopwords": { "type": "boolean" }
+                                    },
+                                    "required": ["text"]
+                                }
+                            },
+                            {
                                 "name": "writercraft_claim_audit",
                                 "description": "Extract [construction] unverified claim flags from a manuscript",
                                 "inputSchema": {
@@ -336,6 +350,26 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         "writercraft_readability_audit" => {
                             let text = arguments.get("text").and_then(|v| v.as_str()).unwrap_or("");
                             json!(engine.audit_readability(text))
+                        }
+                        "writercraft_word_frequency" => {
+                            let text = arguments.get("text").and_then(|v| v.as_str()).unwrap_or("");
+                            let top = arguments.get("top").and_then(|v| v.as_u64()).unwrap_or(20)
+                                as usize;
+                            let ignore_case = arguments
+                                .get("ignore_case")
+                                .and_then(|v| v.as_bool())
+                                .unwrap_or(false);
+                            let filter_stopwords = arguments
+                                .get("filter_stopwords")
+                                .and_then(|v| v.as_bool())
+                                .unwrap_or(true);
+                            json!(engine.word_frequency(
+                                text,
+                                top,
+                                ignore_case,
+                                filter_stopwords,
+                                None
+                            ))
                         }
                         "writercraft_claim_audit" => {
                             let fname = arguments.get("filename").and_then(|v| v.as_str()).unwrap_or("manuscript.md");
