@@ -1225,7 +1225,7 @@ impl eframe::App for WriterCraftApp {
 
                                     ui.add_space(8.0);
                                     if let Some(style) = &self.active_chapter_style_audit {
-                                        ui.heading(format!("Anti-Claude-ese & Rhetoric Audit — {}", style.rhetorical_grade));
+                                        ui.heading(format!("Anti-Claude-ese & Rhetoric Audit - {}", style.rhetorical_grade));
                                         ui.horizontal(|ui| {
                                             ui.group(|ui| {
                                                 ui.label(egui::RichText::new("Claude-ese Tells").strong());
@@ -1472,7 +1472,7 @@ impl eframe::App for WriterCraftApp {
                                 egui::ScrollArea::vertical().show(ui, |ui| {
                                     ui.heading("📢 Staged Syndication: Blogposts & Hacker News Notes");
                                     ui.colored_label(egui::Color32::from_rgb(251, 146, 60),
-                                        "🔒 STRICT GUARDRAIL: AI generates drafts locally into outbox/ — NEVER sent, posted, or transmitted unasked.");
+                                        "🔒 STRICT GUARDRAIL: AI generates drafts locally into outbox/ - NEVER sent, posted, or transmitted unasked.");
                                     ui.add_space(6.0);
 
                                     if ui.button("⚡ Stage Blogpost & Show HN Notes to ./outbox").clicked() {
@@ -2058,7 +2058,7 @@ impl eframe::App for WriterCraftApp {
                                 } else {
                                     ui.colored_label(egui::Color32::from_rgb(239, 68, 68), format!("⚠ {} Head-Hopping Leaks Detected:", leaks.len()));
                                     for leak in leaks {
-                                        ui.label(format!("• [Line {}] {}: {} — \"{}\"", leak.line_number, leak.intruding_character, leak.cognitive_verb, leak.context_snippet));
+                                        ui.label(format!("• [Line {}] {}: {} - \"{}\"", leak.line_number, leak.intruding_character, leak.cognitive_verb, leak.context_snippet));
                                     }
                                 }
                             });
@@ -2356,7 +2356,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let native_options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1400.0, 900.0])
-            .with_title("WriterCraft — Multi-Persona Studio & Calibre Connector"),
+            .with_title("WriterCraft - Multi-Persona Studio & Calibre Connector"),
         ..Default::default()
     };
 

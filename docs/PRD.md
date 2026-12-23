@@ -1,4 +1,4 @@
-# WriterCraft — Product Requirements Document (PRD)
+# WriterCraft - Product Requirements Document (PRD)
 
 **Document Identifier:** `CRAFT-PRD-2026-WRITE-001`  
 **Version:** 1.0.0  

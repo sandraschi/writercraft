@@ -1,7 +1,7 @@
-# WriterCraft — HANDOVER.md
+# WriterCraft - HANDOVER.md
 
 **Date:** 2026-11-11  
-**Status:** v0.3.1 (Tier 4 / Sovereign Epistemic Production Grade) — Multi-Persona Studio, Calibre Connector, AI Writing Companion, Epistemic Matrix Engine, Idiolect Profiler, Tension Waveform Painter, and Fleet Epistemic Harmonizer.  
+**Status:** v0.3.1 (Tier 4 / Sovereign Epistemic Production Grade) - Multi-Persona Studio, Calibre Connector, AI Writing Companion, Epistemic Matrix Engine, Idiolect Profiler, Tension Waveform Painter, and Fleet Epistemic Harmonizer.  
 **Verification:** 16/16 tests passing (`cargo test --manifest-path writercraft/Cargo.toml`), `--smoke` passes with code 0 (17 capabilities, 5 fleet books detected, 13 Calibre libraries detected).
 
 ---
