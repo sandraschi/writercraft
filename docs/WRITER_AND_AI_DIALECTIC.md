@@ -8,12 +8,12 @@
 
 ## 1. The Dialectic of the Writer and the Machine
 
-In the late 2026 literary landscape, the cost of generating syntactically flawless English prose has collapsed to zero. Frontier models (Claude 3.7/Opus 5.5, Gemini 3.8, Grok 3) can generate millions of words overnight. Yet 95% of this output is instantly recognized and reviled by readers as **generative slop**—not because the grammar is flawed, but because it lacks **intent, friction, and idiosyncratic blood**.
+In the late 2026 literary landscape, the cost of generating syntactically flawless English prose has collapsed to zero. Frontier models (Claude 3.7/Opus 5.5, Gemini 3.8, Grok 3) can generate millions of words overnight. Yet 95% of this output is instantly recognized and reviled by readers as **generative slop** - not because the grammar is flawed, but because it lacks **intent, friction, and idiosyncratic blood**.
 
 ### The Asymmetric Roles
 1. **The Machine is an Accelerating Substrate, Not an Author:**
    - The LLM possesses infinite vocabulary, exhaustive trope recognition, and zero fatigue.
-   - Left unconstrained, the model falls into a thermodynamic energy minimum: it produces the **average** of its training weights—a smooth, polite, symmetrical, slightly pompous prose that offends nobody and moves nobody.
+   - Left unconstrained, the model falls into a thermodynamic energy minimum: it produces the **average** of its training weights - a smooth, polite, symmetrical, slightly pompous prose that offends nobody and moves nobody.
 2. **The Human is the Sovereign Judge and Friction Provider:**
    - The writer's job is no longer keystroke manufacturing. The writer's job is **epistemic direction, taste enforcement, and ruthless pruning**.
    - The human decides *what cannot be smoothed over*, *what paradoxes remain unresolved*, and *where the sentence must cut like an unpolished blade*.
@@ -36,7 +36,7 @@ Anthropic's Claude models (and, by imitation, other frontier LLMs) have develope
 
 ---
 
-## 3. The Classical Rules of Rhetoric—and When to Subvert Them
+## 3. The Classical Rules of Rhetoric - and When to Subvert Them
 
 Classical rhetoric (Aristotle, Cicero, Quintilian) codified the techniques of human persuasion. LLMs know these figures intimately, but because they apply them reflexively without rhetorical occasion, they produce **rhetorical fatigue**.
 

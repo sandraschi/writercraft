@@ -25,7 +25,7 @@ Welcome to the **Unified Narrative Particle Collider**, where four great literar
 - **The Signature Action:** A muscle *ticks* in his jaw. His eyes *darken to obsidian*. He says, *"Look at me when I'm ruining your startup."*
 
 ### `The Third-Act Misunderstanding (The Communication Firewall)`
-- **The Mechanic:** At 75% manuscript length, the heroine overhears half of a phone call (*"Yes, the merger is complete, dispose of the girl"*—he was talking about his vintage sailboat named *The Girl*).
+- **The Mechanic:** At 75% manuscript length, the heroine overhears half of a phone call (*"Yes, the merger is complete, dispose of the girl"* - he was talking about his vintage sailboat named *The Girl*).
 - **The Execution:** Instead of asking, *"Hey, did you mean the boat?"*, she packs an overnight duffel bag, turns off her phone, moves to a bakery in Vermont, and weeps into sourdough starter for three chapters.
 
 ---

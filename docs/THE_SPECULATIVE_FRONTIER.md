@@ -15,7 +15,7 @@ For two centuries, science fiction operated on a comfortable temporal buffer: th
 When large language models, autonomous coding agent swarms, and multimodal generative networks breached public consciousness, that buffer collapsed overnight. Science fiction writers found themselves suffering from **acute present shock**:
 - **The Obsolescence Trap:** A speculative novel conceived in 2023 about an artificial conversational agent sounded archaic by the time it hit bookstore tables in 2025. A plot built around "the mystery of machine creativity" was rendered trivial when teenagers were generating photorealistic cinematic shots and full orchestral scores from bedroom terminals.
 - **The Great Retreat into Fable and Romantasy:** Deprived of a stable technological horizon, the commercial fiction market retreated en masse into the past. Authors fled into romantasy, haunted libraries, fae courts, cozy tea shops, and folklore retellings. It was not mere aesthetic escapism; it was an act of narrative self-defense. If the technological future moves faster than your typing speed, you set your story in an enchanted forest where the trees don't upgrade their firmware.
-- **The Generative Slop Inundation:** Meanwhile, sci-fi magazines like *Clarkesworld* were forced to temporarily close submissions after being flooded with thousands of automated, bot-generated stories every month. Science fiction was not merely writing about AI—it was being mechanically cannibalized by it.
+- **The Generative Slop Inundation:** Meanwhile, sci-fi magazines like *Clarkesworld* were forced to temporarily close submissions after being flooded with thousands of automated, bot-generated stories every month. Science fiction was not merely writing about AI - it was being mechanically cannibalized by it.
 
 ---
 
@@ -34,7 +34,7 @@ Gibson never cared about sterile corporate brochures. In *Neuromancer* (1984), h
 ### B. Neal Stephenson: The Mechanical Plumbing and Epistemic Deep Time
 Stephenson refuses to wave a magic narrative wand over technology:
 - In *Snow Crash*, the machine threat is not a robot with a laser; it is a **neurolinguistic hack** that targets the human brainstem's ancient firmware.
-- In *The Diamond Age*, he designed *The Young Lady's Illustrated Primer*—the definitive speculative precursor to frontier interactive LLMs: an adaptive book that reads the child's environment, synthesizes bespoke fables, and guides cognitive development in real time.
+- In *The Diamond Age*, he designed *The Young Lady's Illustrated Primer* - the definitive speculative precursor to frontier interactive LLMs: an adaptive book that reads the child's environment, synthesizes bespoke fables, and guides cognitive development in real time.
 - In *Anathem*, Stephenson confronted civilizational collapse by placing the mathematicians and computer scientists into monastic cloisters (*maths*) protected by physical isolation and ritualistic hundred-year gates. Stephenson understands **plumbing**: he knows that software is held hostage by silicon fabrication, silicon is held hostage by power grids, and power grids are held hostage by institutional discipline.
 
 ### C. Greg Egan: The Extreme Mathematical Substrate
@@ -102,7 +102,7 @@ If dystopian post-AI cliches (evil robots, dark matrix pods) are dead, what will
 The Great LLM & Recursive Self-Improvement (RSI) Novel will not feature a cyborg walking down a ruined street with a shotgun. It will be built upon four living realities:
 
 ### 1. The Epistemic Breach (The Disappearance of Shared Soil)
-The novel will document the psychological horror of living in a world where **language—humanity's most sacred, intimate invention—is revealed to be a statistical geometry**.
+The novel will document the psychological horror of living in a world where **language - humanity's most sacred, intimate invention - is revealed to be a statistical geometry**.
 - Not deepfakes fooling a naive relative, but the gradual, systematic dissolution of objective consensus.
 - Synthetic historical archives generated on the fly; epistemic swarms custom-tailoring reality tunnels for every citizen; the thermodynamic cost of verifying what is physically true versus what is autocompleted.
 

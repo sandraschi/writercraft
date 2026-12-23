@@ -1,4 +1,4 @@
-# WriterCraft — Tools Reference (CLI & MCP)
+# WriterCraft - Tools Reference (CLI & MCP)
 
 WriterCraft provides identical capabilities across two surfaces:
 1. `writercraft-cli <subcommand>` for humans and shell scripts.
