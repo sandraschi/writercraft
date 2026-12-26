@@ -32,7 +32,9 @@ pub struct HeadHoppingIncident {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct IdiolectAuditReport {
     pub character_profiles: Vec<CharacterVoiceProfile>,
-    pub overall_voice_divergence: f64, // 0.0 (all characters sound identical) to 1.0 (highly distinct idiolects)
+    /// 0 when the two characters who speak most sound alike, 1 when they differ strongly.
+    /// None with fewer than two speakers.
+    pub overall_voice_divergence: Option<f64>,
     pub head_hopping_alerts: Vec<HeadHoppingIncident>,
 }
 
@@ -41,16 +43,45 @@ pub struct IdiolectAnalyzer;
 impl IdiolectAnalyzer {
     /// Common English contractions for formal/informal dialogue analysis
     const CONTRACTIONS: &'static [&'static str] = &[
-        "don't", "can't", "won't", "didn't", "haven't", "hasn't", "isn't", "aren't",
-        "wasn't", "weren't", "i'm", "i've", "i'll", "you're", "you've", "you'll",
-        "he's", "she's", "it's", "we're", "they're", "that's", "what's", "there's",
+        "don't", "can't", "won't", "didn't", "haven't", "hasn't", "isn't", "aren't", "wasn't",
+        "weren't", "i'm", "i've", "i'll", "you're", "you've", "you'll", "he's", "she's", "it's",
+        "we're", "they're", "that's", "what's", "there's",
     ];
 
     /// Internal cognitive verbs that betray POV head-hopping when applied to non-POV characters
     const COGNITIVE_VERBS: &'static [&'static str] = &[
-        "thought", "felt", "knew", "wondered", "realized", "remembered", "secretly wanted",
-        "hoped", "believed in his heart", "believed in her heart", "dreaded",
+        "thought",
+        "felt",
+        "knew",
+        "wondered",
+        "realized",
+        "remembered",
+        "secretly wanted",
+        "hoped",
+        "believed in his heart",
+        "believed in her heart",
+        "dreaded",
     ];
+
+    /// Voices in a Fountain script, and the places where the text enters another head than the
+    /// declared point of view.
+    pub fn audit_script(text: &str, declared_pov: &str) -> IdiolectAuditReport {
+        let script = crate::fountain::FountainParser::parse(text);
+        let turns: Vec<(String, String)> = script
+            .scenes
+            .into_iter()
+            .flat_map(|s| s.dialogues)
+            .map(|d| (d.character, d.lines.join(" ")))
+            .collect();
+        let mut report = Self::audit_dialogue_turns(&turns);
+        let names: Vec<&str> = report
+            .character_profiles
+            .iter()
+            .map(|p| p.character.as_str())
+            .collect();
+        report.head_hopping_alerts = Self::scan_pov_head_hopping(text, declared_pov, &names);
+        report
+    }
 
     /// Analyzes character dialogue turns extracted from Fountain screenplay text
     pub fn audit_dialogue_turns(turns: &[(String, String)]) -> IdiolectAuditReport {
@@ -72,7 +103,10 @@ impl IdiolectAnalyzer {
             for w in &words {
                 *corpus_word_counts.entry(w.clone()).or_insert(0) += 1;
             }
-            char_words.entry(char_name.clone()).or_default().extend(words);
+            char_words
+                .entry(char_name.clone())
+                .or_default()
+                .extend(words);
         }
 
         let mut profiles = Vec::new();
@@ -100,7 +134,7 @@ impl IdiolectAnalyzer {
             let mut sentence_lengths = Vec::new();
             for (c, raw_turn) in turns {
                 if c == char_name {
-                    for sent in raw_turn.split(|c| c == '.' || c == '!' || c == '?') {
+                    for sent in raw_turn.split(['.', '!', '?']) {
                         let count = sent.split_whitespace().count();
                         if count > 0 {
                             sentence_lengths.push(count);
@@ -110,7 +144,8 @@ impl IdiolectAnalyzer {
             }
 
             let (mean_sentence_length, cadence_variance) = if !sentence_lengths.is_empty() {
-                let mean = sentence_lengths.iter().sum::<usize>() as f64 / sentence_lengths.len() as f64;
+                let mean =
+                    sentence_lengths.iter().sum::<usize>() as f64 / sentence_lengths.len() as f64;
                 let var = sentence_lengths
                     .iter()
                     .map(|len| (*len as f64 - mean).powi(2))
@@ -118,7 +153,7 @@ impl IdiolectAnalyzer {
                     / sentence_lengths.len() as f64;
                 (mean, var.sqrt())
             } else {
-                (10.0, 3.0)
+                (0.0, 0.0)
             };
 
             // Distinctive terms: terms used heavily by this character compared to the rest of the corpus
@@ -153,27 +188,33 @@ impl IdiolectAnalyzer {
             });
         }
 
-        profiles.sort_by(|a, b| b.total_words.cmp(&a.total_words));
+        profiles.sort_by_key(|p| std::cmp::Reverse(p.total_words));
 
         // Compute voice divergence: variance in mean turn length and contraction ratio among top characters
         let divergence = if profiles.len() >= 2 {
             let top2 = &profiles[..2];
-            let diff_contractions = (top2[0].contraction_ratio - top2[1].contraction_ratio).abs() * 3.0;
-            let diff_cadence = (top2[0].mean_turn_length_words - top2[1].mean_turn_length_words).abs() / 20.0;
-            (diff_contractions + diff_cadence).min(1.0)
+            let diff_contractions =
+                (top2[0].contraction_ratio - top2[1].contraction_ratio).abs() * 3.0;
+            let diff_cadence =
+                (top2[0].mean_turn_length_words - top2[1].mean_turn_length_words).abs() / 20.0;
+            Some(((diff_contractions + diff_cadence).min(1.0) * 100.0).round() / 100.0)
         } else {
-            0.5
+            None
         };
 
         IdiolectAuditReport {
             character_profiles: profiles,
-            overall_voice_divergence: (divergence * 100.0).round() / 100.0,
+            overall_voice_divergence: divergence,
             head_hopping_alerts: Vec::new(),
         }
     }
 
     /// Scans markdown narrative prose for third-person limited POV head-hopping
-    pub fn scan_pov_head_hopping(text: &str, declared_pov: &str, known_characters: &[&str]) -> Vec<HeadHoppingIncident> {
+    pub fn scan_pov_head_hopping(
+        text: &str,
+        declared_pov: &str,
+        known_characters: &[&str],
+    ) -> Vec<HeadHoppingIncident> {
         let mut alerts = Vec::new();
         let normalized_pov = declared_pov.to_lowercase();
         let mut last_non_pov_char: Option<String> = None;
@@ -191,8 +232,15 @@ impl IdiolectAnalyzer {
                 if other_lower == normalized_pov {
                     continue;
                 }
-                let first_name = other_lower.split_whitespace().next().unwrap_or(&other_lower);
-                if lower.contains(&other_lower) || lower.split_whitespace().any(|w| w.trim_matches(|c: char| !c.is_alphanumeric()) == first_name) {
+                let first_name = other_lower
+                    .split_whitespace()
+                    .next()
+                    .unwrap_or(&other_lower);
+                if lower.contains(&other_lower)
+                    || lower
+                        .split_whitespace()
+                        .any(|w| w.trim_matches(|c: char| !c.is_alphanumeric()) == first_name)
+                {
                     last_non_pov_char = Some(other_char.to_string());
                     break;
                 }
@@ -204,9 +252,14 @@ impl IdiolectAnalyzer {
                 if other_lower == normalized_pov {
                     continue;
                 }
-                let first_name = other_lower.split_whitespace().next().unwrap_or(&other_lower);
+                let first_name = other_lower
+                    .split_whitespace()
+                    .next()
+                    .unwrap_or(&other_lower);
                 let char_in_line = lower.contains(&other_lower)
-                    || lower.split_whitespace().any(|w| w.trim_matches(|c: char| !c.is_alphanumeric()) == first_name);
+                    || lower
+                        .split_whitespace()
+                        .any(|w| w.trim_matches(|c: char| !c.is_alphanumeric()) == first_name);
 
                 for verb in Self::COGNITIVE_VERBS {
                     if lower.contains(verb) {
@@ -223,7 +276,11 @@ impl IdiolectAnalyzer {
                             if last_char == *other_char {
                                 let has_pronoun = lower.split_whitespace().any(|w| {
                                     let clean = w.trim_matches(|c: char| !c.is_alphanumeric());
-                                    clean == "he" || clean == "she" || clean == "they" || clean == "his" || clean == "her"
+                                    clean == "he"
+                                        || clean == "she"
+                                        || clean == "they"
+                                        || clean == "his"
+                                        || clean == "her"
                                 });
                                 if has_pronoun {
                                     alerts.push(HeadHoppingIncident {

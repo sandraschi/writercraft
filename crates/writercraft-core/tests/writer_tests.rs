@@ -8,12 +8,16 @@ use writercraft_core::WriterEngine;
 #[test]
 fn test_writercraft_scenes_and_arc() {
     let engine = WriterEngine::new();
-    let arc = engine.analyze_narrative_arc().expect("Failed to analyze arc");
+    let arc = engine
+        .analyze_narrative_arc()
+        .expect("Failed to analyze arc");
 
     assert_eq!(arc.total_scenes, 2);
     assert!(arc.average_valence < 0.0);
     assert_eq!(arc.max_tension_scene_id, "SCENE-02");
-    assert!(arc.tropes_utilized.contains(&"Call to Adventure".to_string()));
+    assert!(arc
+        .tropes_utilized
+        .contains(&"Call to Adventure".to_string()));
 }
 
 #[test]
@@ -26,11 +30,17 @@ fn test_beat_sheet_generation() {
     assert_eq!(romance_sheet.beats.len(), 6);
     assert_eq!(engine.active_scenes.len(), 6);
 
-    let arc = engine.analyze_narrative_arc().expect("Should analyze romance arc");
+    let arc = engine
+        .analyze_narrative_arc()
+        .expect("Should analyze romance arc");
     assert_eq!(arc.total_scenes, 6);
     assert_eq!(arc.max_tension_scene_id, "BEAT-05");
-    assert!(arc.tropes_utilized.contains(&"Enemies to Lovers".to_string()));
-    assert!(arc.tropes_utilized.contains(&"Forced Proximity".to_string()));
+    assert!(arc
+        .tropes_utilized
+        .contains(&"Enemies to Lovers".to_string()));
+    assert!(arc
+        .tropes_utilized
+        .contains(&"Forced Proximity".to_string()));
 
     // Test Thriller generator
     let thriller_sheet = engine.generate_beats("Thriller", "Protocol Zero", "Agent Cross");
@@ -44,9 +54,15 @@ fn test_trope_catalog() {
     let tropes = engine.get_tropes();
     assert!(tropes.len() >= 10);
 
-    let has_enemies_to_lovers = tropes.iter().any(|t| t.name == "Enemies to Lovers" && t.category == "Romance");
-    let has_ghost_in_machine = tropes.iter().any(|t| t.name == "Ghost in the Machine" && t.category == "Sci-Fi");
-    let has_ticking_clock = tropes.iter().any(|t| t.name == "The Ticking Clock" && t.category == "Thriller");
+    let has_enemies_to_lovers = tropes
+        .iter()
+        .any(|t| t.name == "Enemies to Lovers" && t.category == "Romance");
+    let has_ghost_in_machine = tropes
+        .iter()
+        .any(|t| t.name == "Ghost in the Machine" && t.category == "Sci-Fi");
+    let has_ticking_clock = tropes
+        .iter()
+        .any(|t| t.name == "The Ticking Clock" && t.category == "Thriller");
 
     assert!(has_enemies_to_lovers);
     assert!(has_ghost_in_machine);
@@ -81,7 +97,11 @@ Negative. The signal is already conscious.
 
     // Check characters
     assert_eq!(analysis.characters.len(), 2);
-    let vance = analysis.characters.iter().find(|c| c.character == "DR. VANCE").expect("DR. VANCE found");
+    let vance = analysis
+        .characters
+        .iter()
+        .find(|c| c.character == "DR. VANCE")
+        .expect("DR. VANCE found");
     assert_eq!(vance.speaking_turns, 2);
 }
 
@@ -96,9 +116,18 @@ fn test_readability_and_ai_tells() {
     let ai_audit = ReadabilityAuditor::audit(ai_text);
     assert!(!ai_audit.detected_cliches_and_ai_tells.is_empty());
 
-    let has_testament = ai_audit.detected_cliches_and_ai_tells.iter().any(|m| m.phrase == "a testament to");
-    let has_delve = ai_audit.detected_cliches_and_ai_tells.iter().any(|m| m.phrase == "delve");
-    let has_tapestry = ai_audit.detected_cliches_and_ai_tells.iter().any(|m| m.phrase == "tapestry of");
+    let has_testament = ai_audit
+        .detected_cliches_and_ai_tells
+        .iter()
+        .any(|m| m.phrase == "a testament to");
+    let has_delve = ai_audit
+        .detected_cliches_and_ai_tells
+        .iter()
+        .any(|m| m.phrase == "delve");
+    let has_tapestry = ai_audit
+        .detected_cliches_and_ai_tells
+        .iter()
+        .any(|m| m.phrase == "tapestry of");
     assert!(has_testament);
     assert!(has_delve);
     assert!(has_tapestry);
@@ -123,7 +152,10 @@ fn test_scholar_bibtex_and_claims() {
     let entries = ScholarAuditor::parse_bibtex(bib);
     assert_eq!(entries.len(), 2);
     assert_eq!(entries[0].cite_key, "vance2026");
-    assert_eq!(entries[0].title, "Subterranean Signal Synthesis and Anomaly Propagation");
+    assert_eq!(
+        entries[0].title,
+        "Subterranean Signal Synthesis and Anomaly Propagation"
+    );
     assert_eq!(entries[1].cite_key, "schipal2026");
 
     let chapter_content = "Software moats collapsed in October 2026 `[construction: verify launch date]`. The team expanded rapidly `[construction: re-count contributor count]`.";
@@ -147,35 +179,59 @@ fn test_typst_export() {
     assert!(typst.contains("= Introduction"));
 }
 
+/// The books are separate repositories. Without them these two tests have nothing to read.
+fn books_dir() -> Option<std::path::PathBuf> {
+    let dir = writercraft_core::fleet_book::books_dir();
+    if dir.is_none() {
+        eprintln!("SKIPPED: no folder with a book.toml above the working directory");
+    }
+    dir
+}
+
 #[test]
 fn test_fleet_book_inspection_and_continuation() {
-    let repos_dir = Path::new("..");
-    let metacraft_dir = repos_dir.join("on-metacraft");
-    if metacraft_dir.exists() {
-        let engine = WriterEngine::new();
-        let inspection = engine.inspect_fleet_book(&metacraft_dir).expect("Failed to inspect on-metacraft");
-        assert_eq!(inspection.manifest.slug, "on-metacraft");
-        assert_eq!(inspection.manifest.title, "On MetaCraft");
-        assert_eq!(inspection.manifest.author, "Sandra Schipal");
-        assert!(inspection.total_chapters > 0);
-        assert!(inspection.total_words > 1000);
+    let Some(repos) = books_dir() else { return };
+    let engine = WriterEngine::new();
+    let books = engine.scan_all_fleet_books(&repos);
+    assert!(!books.is_empty());
+    for book in &books {
+        let slug = &book.manifest.slug;
+        assert!(
+            !slug.is_empty() && !book.manifest.title.is_empty(),
+            "{slug}"
+        );
+        assert!(book.total_chapters > 0 && book.total_words > 0, "{slug}");
 
-        // Test Deep Analysis on Chapter 1
-        let ch_content = engine.read_chapter_content(&metacraft_dir, "01-the-breach.md")
-            .expect("Failed to read chapter 1");
-        let analysis = engine.analyze_chapter_deep("01-the-breach.md", &ch_content);
-        assert_eq!(analysis.title, "I. The Breach");
-        assert!(analysis.word_count > 500);
-        assert_eq!(analysis.claims.len(), 4);
+        let dir = Path::new(&book.book_dir);
+        let chapter = &book.chapters[0].file_name;
+        let text = engine
+            .read_chapter_content(dir, chapter)
+            .expect("first chapter");
+        let analysis = engine.analyze_chapter_deep(chapter, &text);
+        assert_eq!(analysis.word_count, book.chapters[0].word_count);
+        assert!(text
+            .replace("\r\n", "\n")
+            .contains(&analysis.closing_excerpt));
 
-        // Test Continuation Synthesis
-        let scaffold = engine.synthesize_continuation("on-metacraft", &analysis, Some("02-mechanizers.md"));
-        assert_eq!(scaffold.source_book_slug, "on-metacraft");
-        assert_eq!(scaffold.beats.len(), 3);
-        assert!(scaffold.multi_model_drafting_prompt.contains("Strict No-AI-Tells policy"));
+        let next = engine.synthesize_continuation(slug, &analysis, None);
+        assert_eq!(next.beats.len(), 3);
+        assert_eq!(next.open_claims.len(), analysis.claims.len());
+        assert!(next
+            .multi_model_drafting_prompt
+            .contains(&analysis.closing_excerpt));
     }
 }
 
+#[test]
+fn chapter_names_cannot_leave_the_book() {
+    let engine = WriterEngine::new();
+    for name in ["../book.toml", "..\\..\\x.md", "C:\\x.md", "x.txt"] {
+        assert!(
+            engine.read_chapter_content(Path::new("."), name).is_err(),
+            "{name}"
+        );
+    }
+}
 #[test]
 fn test_style_linter_and_cribsheet() {
     let engine = WriterEngine::new();
@@ -183,10 +239,23 @@ fn test_style_linter_and_cribsheet() {
     let claude_slop = "This framework is loadbearing for our entire thesis. It is not just a tool, but a paradigm shift that allows us to delve into the intricate tapestry of modern software. We observe an innovative, robust, and scalable ecosystem.";
     let audit = engine.audit_style_guide(claude_slop);
 
-    assert!(audit.claude_tells_count >= 3, "Should detect loadbearing, delve, tapestry");
-    assert!(audit.contrast_frames_count >= 1, "Should detect 'not just X, but Y'");
-    assert!(audit.triads_count >= 1, "Should detect 'innovative, robust, and scalable'");
-    assert!(audit.rhetorical_grade.contains("D") || audit.rhetorical_grade.contains("C"));
+    assert!(
+        audit.claude_tells_count >= 3,
+        "Should detect loadbearing, delve, tapestry"
+    );
+    assert!(
+        audit.contrast_frames_count >= 1,
+        "Should detect 'not just X, but Y'"
+    );
+    assert!(
+        audit.triads_count >= 1,
+        "Should detect 'innovative, robust, and scalable'"
+    );
+    assert!(
+        audit.rhetorical_grade.starts_with('D'),
+        "{}",
+        audit.rhetorical_grade
+    );
 
     let sharp_human_prose = "Brandon Thomas published the seven repositories on October 2. The commit log held 1,511 changes. Forty developers cloned the tree within twelve hours.";
     let clean_audit = engine.audit_style_guide(sharp_human_prose);
@@ -196,41 +265,32 @@ fn test_style_linter_and_cribsheet() {
 }
 
 #[test]
-fn test_companion_draft_and_syndication() {
+fn test_companion_plan_and_staged_posts() {
     let engine = WriterEngine::new();
-
-    let req = writercraft_core::companion::ChapterDraftRequest {
-        book_slug: "on-metacraft".into(),
-        preceding_chapter_file: "01-the-breach.md".into(),
-        preceding_chapter_title: "I. The Breach".into(),
-        ending_excerpt: "on-hyperwar: dual-use consumer stack versus exquisite incumbent; analogical only.".into(),
-        writer_hints: "Focus on empirical hardware test coupons, thermal cycling, and regional power grid limits".into(),
-        target_rung_or_thesis: "The Physical Hardware Firewall & Megawatt Barrier".into(),
-        tone: "Coldly Empirical".into(),
-        target_word_count: 1200,
-        enforce_zero_slop: true,
-    };
-
-    let resp = engine.companion_draft_chapter(&req);
-    assert!(!resp.draft_markdown.is_empty());
-    assert!(resp.word_count > 100);
-    assert_eq!(resp.tells_detected_count, 0, "Companion drafted text must have 0 Claude-ese tells");
-    assert!(resp.claims_tagged.len() >= 2, "Must tag living empirical claims with [construction]");
-
-    // Test syndication staging to outbox
-    let out_dir = Path::new("target/tmp/test_outbox");
-    let syn = engine.companion_syndicate("I. The Breach", &resp.draft_markdown, Some(out_dir))
-        .expect("Syndication staging must succeed");
-
-    assert!(syn.blogpost_markdown.contains("Why I. The Breach Matters"));
-    assert!(syn.hn_note_markdown.contains("Show HN: The Breach"));
-    assert!(syn.guardrail_notice.contains("NEVER transmitted"));
+    let chapter = "# The Breach\n\nThe lock failed at nine. Nobody heard it.\n\n## The yard\n\nTwo men waited [construction: check the shift list].\n";
+    let out = std::env::temp_dir().join(format!("writercraft-outbox-{}", std::process::id()));
+    let posts = engine
+        .companion_syndicate("I. The Breach", chapter, Some(&out))
+        .expect("staging");
+    assert!(posts
+        .blogpost_markdown
+        .starts_with("# I. The Breach\n\nThe lock failed at nine."));
+    assert!(posts.hn_note_markdown.starts_with("Title: I. The Breach"));
+    assert!(posts.guardrail_notice.contains("NEVER transmitted"));
+    assert_eq!(posts.open_claims, ["check the shift list"]);
+    assert_eq!(posts.staged_files.len(), 2);
+    for file in &posts.staged_files {
+        assert!(Path::new(file).is_file());
+    }
+    std::fs::remove_dir_all(&out).expect("clean up");
 }
-
 #[test]
 fn test_calibre_connector() {
     let libraries = CalibreConnector::discover_libraries();
-    assert!(!libraries.is_empty(), "Should discover at least one Calibre library");
+    assert!(
+        !libraries.is_empty(),
+        "Should discover at least one Calibre library"
+    );
 
     // Find a library with books to test search
     if let Some(active_lib) = libraries.iter().find(|l| l.total_books > 0) {
@@ -252,10 +312,25 @@ fn test_craft_delectations_catalog_and_essays() {
 
     let slugs = ["dialectic", "canon", "frontier", "tropes", "publishing"];
     for slug in slugs {
-        let essay = engine.get_craft_essay(slug).unwrap_or_else(|| panic!("Essay '{}' must load", slug));
-        assert!(!essay.content_markdown.is_empty(), "Essay '{}' content must not be empty", slug);
-        assert!(essay.word_count > 400, "Essay '{}' word count ({}) must exceed 400", slug, essay.word_count);
-        assert!(essay.reading_time_mins >= 5, "Essay '{}' reading time must be at least 5 mins", slug);
+        let essay = engine
+            .get_craft_essay(slug)
+            .unwrap_or_else(|| panic!("Essay '{}' must load", slug));
+        assert!(
+            !essay.content_markdown.is_empty(),
+            "Essay '{}' content must not be empty",
+            slug
+        );
+        assert!(
+            essay.word_count > 400,
+            "Essay '{}' word count ({}) must exceed 400",
+            slug,
+            essay.word_count
+        );
+        assert!(
+            essay.reading_time_mins >= 5,
+            "Essay '{}' reading time must be at least 5 mins",
+            slug
+        );
     }
 
     // Specific thematic verifications
@@ -273,10 +348,14 @@ fn test_craft_delectations_catalog_and_essays() {
     assert!(frontier.content_markdown.contains("Iain M. Banks"));
     assert!(frontier.content_markdown.contains("Wintermute"));
     assert!(frontier.content_markdown.contains("Stephenson"));
-    assert!(frontier.content_markdown.contains("Recursive Self-Improvement"));
+    assert!(frontier
+        .content_markdown
+        .contains("Recursive Self-Improvement"));
 
     // Test alias "scifi"
-    let scifi_alias = engine.get_craft_essay("scifi").expect("Alias 'scifi' should resolve to frontier essay");
+    let scifi_alias = engine
+        .get_craft_essay("scifi")
+        .expect("Alias 'scifi' should resolve to frontier essay");
     assert_eq!(scifi_alias.slug, "frontier");
 
     let tropes = engine.get_craft_essay("tropes").unwrap();
@@ -293,7 +372,11 @@ fn test_frankenstein_beat_sheet() {
     let engine = WriterEngine::new();
     let sheet = engine.generate_frankenstein_beats("Protocol Omega", "Dr. Vance");
     assert_eq!(sheet.genre, "frankenstein");
-    assert_eq!(sheet.beats.len(), 7, "Frankenstein beat sheet must contain 7 satirical hybrid beats");
+    assert_eq!(
+        sheet.beats.len(),
+        7,
+        "Frankenstein beat sheet must contain 7 satirical hybrid beats"
+    );
 
     let titles: Vec<_> = sheet.beats.iter().map(|b| b.title.as_str()).collect();
     assert!(titles.iter().any(|t| t.contains("Train Station")));
@@ -308,12 +391,18 @@ fn test_frankenstein_beat_sheet() {
 #[test]
 fn test_epistemic_knowledge_matrix() {
     let engine = WriterEngine::new();
-    let mut graph = engine.mock_epistemic_graph();
+    let mut graph = engine.sample_epistemic_graph();
 
-    // 1. Initial valid mock graph has no action anomalies
+    // 1. The sample graph has no action anomalies
     let anomalies = engine.validate_epistemic_graph(&graph);
-    let leaks: Vec<_> = anomalies.iter().filter(|a| a.issue_type == "PrematureKnowledgeLeak").collect();
-    assert!(leaks.is_empty(), "Valid mock graph must have zero premature knowledge leaks");
+    let leaks: Vec<_> = anomalies
+        .iter()
+        .filter(|a| a.issue_type == "PrematureKnowledgeLeak")
+        .collect();
+    assert!(
+        leaks.is_empty(),
+        "The sample must have zero premature knowledge leaks"
+    );
 
     // 2. Timeline Flashback detection
     let timeline = graph.build_timeline();
@@ -321,7 +410,10 @@ fn test_epistemic_knowledge_matrix() {
     assert_eq!(timeline[0].scene_id, "SCENE-01");
     assert_eq!(timeline[1].scene_id, "SCENE-02");
     assert_eq!(timeline[2].scene_id, "SCENE-03");
-    assert!(timeline[2].is_flashback, "SCENE-03 (fabula 80 after scene 104) must be tagged as a flashback");
+    assert!(
+        timeline[2].is_flashback,
+        "SCENE-03 (fabula 80 after scene 104) must be tagged as a flashback"
+    );
 
     // 3. Deliberately inject a plot-hole: Elena Vance acts in Scene 4 on a secret she does not know
     graph.add_scene_event(writercraft_core::epistemic_matrix::SceneEpistemicEvent {
@@ -337,9 +429,33 @@ fn test_epistemic_knowledge_matrix() {
 
     let new_anomalies = engine.validate_epistemic_graph(&graph);
     let leak_found = new_anomalies.iter().any(|a| {
-        a.character == "Dr. Elena Vance" && a.fact_id == "FACT-03-NANITES" && a.issue_type == "PrematureKnowledgeLeak"
+        a.character == "Dr. Elena Vance"
+            && a.fact_id == "FACT-03-NANITES"
+            && a.issue_type == "PrematureKnowledgeLeak"
     });
-    assert!(leak_found, "Must detect PrematureKnowledgeLeak for Dr. Elena Vance in SCENE-04");
+    assert!(
+        leak_found,
+        "Must detect PrematureKnowledgeLeak for Dr. Elena Vance in SCENE-04"
+    );
+
+    // 4. She learns it in a flashback that is told later: earlier in story time, so no hole.
+    graph.add_scene_event(writercraft_core::epistemic_matrix::SceneEpistemicEvent {
+        scene_id: "SCENE-05".into(),
+        syuzhet_order: 5,
+        fabula_time: 90,
+        pov_character: "Dr. Elena Vance".into(),
+        present_characters: vec!["Dr. Elena Vance".into()],
+        revealed_facts: vec!["FACT-03-NANITES".into()],
+        planted_lies: vec![],
+        action_dependencies: vec![],
+    });
+    assert!(engine.validate_epistemic_graph(&graph).is_empty());
+
+    // 5. A graph survives the trip through JSON.
+    let json = serde_json::to_string(&graph).expect("to json");
+    let again =
+        writercraft_core::epistemic_matrix::EpistemicGraph::from_json(&json).expect("from json");
+    assert_eq!(again.scenes, graph.scenes);
 }
 
 #[test]
@@ -356,8 +472,16 @@ fn test_character_idiolect_analysis() {
     let report = engine.audit_dialogue_turns(&turns);
     assert_eq!(report.character_profiles.len(), 2);
 
-    let vance = report.character_profiles.iter().find(|p| p.character == "DR. VANCE").unwrap();
-    let marcus = report.character_profiles.iter().find(|p| p.character == "MARCUS").unwrap();
+    let vance = report
+        .character_profiles
+        .iter()
+        .find(|p| p.character == "DR. VANCE")
+        .unwrap();
+    let marcus = report
+        .character_profiles
+        .iter()
+        .find(|p| p.character == "MARCUS")
+        .unwrap();
 
     // Vance has 0% contractions (formal academic)
     assert_eq!(vance.contraction_ratio, 0.0);
@@ -365,7 +489,7 @@ fn test_character_idiolect_analysis() {
     assert!(marcus.contraction_ratio > 0.15);
 
     // High voice divergence between academic formal and colloquial urgent
-    assert!(report.overall_voice_divergence > 0.4);
+    assert!(report.overall_voice_divergence.expect("two speakers") > 0.4);
 
     // Test head-hopping detection in third-person narrative
     let prose_text = r#"Elena adjusted the frequency dial, watching the oscilloscope spike.
@@ -380,18 +504,10 @@ He believed in his heart that the project would destroy everything."#;
 
 #[test]
 fn test_fleet_harmonizer() {
-    let engine = WriterEngine::new();
-    let repos_dir = if Path::new("on-metacraft").exists() {
-        Path::new(".")
-    } else {
-        Path::new("..")
-    };
-
-    let report = engine.harmonize_fleet_corpus(repos_dir);
-    assert_eq!(report.autonomy_ladder.len(), 6, "Must define all 6 autonomy ladder rungs (Level 0 to 5)");
-    assert_eq!(report.autonomy_ladder[0].level, 0);
-    assert_eq!(report.autonomy_ladder[5].level, 5);
-
-    assert!(report.terminology_consistency_score >= 0.85);
-    assert!(report.total_books >= 1, "Must detect at least 1 fleet book when run from workspace");
+    let Some(repos) = books_dir() else { return };
+    let report = WriterEngine::new().harmonize_fleet_corpus(&repos);
+    assert!(report.total_books >= 1);
+    assert_eq!(report.autonomy_ladder.len(), 5, "L0 to L4");
+    let claims: usize = report.open_claims.iter().map(|b| b.claims.len()).sum();
+    assert_eq!(report.total_open_claims, claims);
 }

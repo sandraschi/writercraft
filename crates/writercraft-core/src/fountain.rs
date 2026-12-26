@@ -69,29 +69,39 @@ impl FountainParser {
             // All uppercase, letters/spaces/parentheses like "ELENA (V.O.)"
             let without_parens = trimmed.split('(').next().unwrap_or("").trim();
             !without_parens.is_empty()
-                && without_parens.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_whitespace() || c == '.' || c == '\'')
+                && without_parens.chars().all(|c| {
+                    c.is_uppercase()
+                        || c.is_ascii_digit()
+                        || c.is_whitespace()
+                        || c == '.'
+                        || c == '\''
+                })
         };
 
-        let commit_dialogue = |curr_char: &mut Option<String>,
-                               curr_paren: &mut Option<String>,
-                               curr_lines: &mut Vec<String>,
-                               scene: &mut ScreenplayScene,
-                               char_map: &mut HashMap<String, (usize, usize)>| {
-            if let Some(char_name) = curr_char.take() {
-                if !curr_lines.is_empty() {
-                    let d_words: usize = curr_lines.iter().map(|l| l.split_whitespace().count()).sum();
-                    let stat = char_map.entry(char_name.clone()).or_insert((0, 0));
-                    stat.0 += 1;
-                    stat.1 += d_words;
+        let commit_dialogue =
+            |curr_char: &mut Option<String>,
+             curr_paren: &mut Option<String>,
+             curr_lines: &mut Vec<String>,
+             scene: &mut ScreenplayScene,
+             char_map: &mut HashMap<String, (usize, usize)>| {
+                if let Some(char_name) = curr_char.take() {
+                    if !curr_lines.is_empty() {
+                        let d_words: usize = curr_lines
+                            .iter()
+                            .map(|l| l.split_whitespace().count())
+                            .sum();
+                        let stat = char_map.entry(char_name.clone()).or_insert((0, 0));
+                        stat.0 += 1;
+                        stat.1 += d_words;
 
-                    scene.dialogues.push(ScreenplayDialogue {
-                        character: char_name,
-                        parenthetical: curr_paren.take(),
-                        lines: std::mem::take(curr_lines),
-                    });
+                        scene.dialogues.push(ScreenplayDialogue {
+                            character: char_name,
+                            parenthetical: curr_paren.take(),
+                            lines: std::mem::take(curr_lines),
+                        });
+                    }
                 }
-            }
-        };
+            };
 
         for raw_line in lines {
             let trimmed = raw_line.trim();
@@ -153,12 +163,18 @@ impl FountainParser {
                         &mut char_map,
                     );
                 }
-                let clean_name = trimmed.split('(').next().unwrap_or(trimmed).trim().to_string();
+                let clean_name = trimmed
+                    .split('(')
+                    .next()
+                    .unwrap_or(trimmed)
+                    .trim()
+                    .to_string();
                 current_character = Some(clean_name);
                 if trimmed.contains('(') && trimmed.contains(')') {
                     if let Some(start) = trimmed.find('(') {
-                        if let Some(end) = trimmed.find(')') {
-                            current_parenthetical = Some(trimmed[start + 1..end].to_string());
+                        if let Some(len) = trimmed[start..].find(')') {
+                            current_parenthetical =
+                                Some(trimmed[start + 1..start + len].to_string());
                         }
                     }
                 }
@@ -203,15 +219,17 @@ impl FountainParser {
 
         let mut character_stats: Vec<CharacterDialogueStat> = char_map
             .into_iter()
-            .map(|(character, (speaking_turns, word_count))| CharacterDialogueStat {
-                character,
-                speaking_turns,
-                word_count,
-            })
+            .map(
+                |(character, (speaking_turns, word_count))| CharacterDialogueStat {
+                    character,
+                    speaking_turns,
+                    word_count,
+                },
+            )
             .collect();
 
         // Sort characters by word count descending
-        character_stats.sort_by(|a, b| b.word_count.cmp(&a.word_count));
+        character_stats.sort_by_key(|c| std::cmp::Reverse(c.word_count));
 
         let estimated_pages = (total_words as f64 / 220.0).max(1.0);
 

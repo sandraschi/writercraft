@@ -105,7 +105,8 @@ pub fn all_essays() -> Vec<CraftEssay> {
 
 pub fn get_essay(slug: &str) -> Option<CraftEssay> {
     all_essays().into_iter().find(|e| {
-        e.slug.eq_ignore_ascii_case(slug) || (e.slug == "frontier" && slug.eq_ignore_ascii_case("scifi"))
+        e.slug.eq_ignore_ascii_case(slug)
+            || (e.slug == "frontier" && slug.eq_ignore_ascii_case("scifi"))
     })
 }
 

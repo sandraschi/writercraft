@@ -31,7 +31,7 @@ pub struct SceneEpistemicEvent {
     pub present_characters: Vec<String>,
     pub revealed_facts: Vec<String>,
     pub planted_lies: Vec<(String, String)>, // (fact_id, false_belief)
-    pub action_dependencies: Vec<String>,    // facts required for characters to logically take action in this scene
+    pub action_dependencies: Vec<String>, // facts required for characters to logically take action in this scene
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -71,7 +71,13 @@ impl EpistemicGraph {
         Self::default()
     }
 
-    pub fn register_fact(&mut self, fact_id: &str, summary: &str, is_secret: bool, origin_scene_id: &str) {
+    pub fn register_fact(
+        &mut self,
+        fact_id: &str,
+        summary: &str,
+        is_secret: bool,
+        origin_scene_id: &str,
+    ) {
         self.facts.insert(
             fact_id.to_string(),
             Fact {
@@ -95,17 +101,8 @@ impl EpistemicGraph {
         // character_name -> (fact_id -> KnowledgeState)
         let mut knowledge_map: HashMap<String, HashMap<String, KnowledgeState>> = HashMap::new();
 
-        let mut prev_fabula_time: Option<i64> = None;
-
-        for scene in &self.scenes {
-            // Check chronological flashback consistency
-            if let Some(prev_time) = prev_fabula_time {
-                if scene.fabula_time < prev_time {
-                    // Flashback detected: verify it doesn't accidentally inherit future knowledge
-                }
-            }
-            prev_fabula_time = Some(scene.fabula_time);
-
+        // People know what happened to them before, whatever order the book tells it in.
+        for scene in self.in_story_time() {
             // 1. Check action dependencies: did the POV or present characters act on facts they didn't know?
             for req_fact in &scene.action_dependencies {
                 let char_knowledge = knowledge_map
@@ -161,7 +158,12 @@ impl EpistemicGraph {
             for (fact_id, lie) in &scene.planted_lies {
                 for attendee in &scene.present_characters {
                     let map = knowledge_map.entry(attendee.clone()).or_default();
-                    map.insert(fact_id.clone(), KnowledgeState::Misinformed { belief: lie.clone() });
+                    map.insert(
+                        fact_id.clone(),
+                        KnowledgeState::Misinformed {
+                            belief: lie.clone(),
+                        },
+                    );
                 }
             }
 
@@ -174,7 +176,10 @@ impl EpistemicGraph {
                         character: scene.pov_character.clone(),
                         fact_id: revealed.clone(),
                         issue_type: "UnregisteredFact".into(),
-                        explanation: format!("Scene '{}' references unregistered fact '{}'.", scene.scene_id, revealed),
+                        explanation: format!(
+                            "Scene '{}' references unregistered fact '{}'.",
+                            scene.scene_id, revealed
+                        ),
                     });
                 }
 
@@ -187,6 +192,20 @@ impl EpistemicGraph {
         }
 
         anomalies
+    }
+
+    /// Scenes by the time they happen; scenes at the same time keep the order of telling.
+    fn in_story_time(&self) -> Vec<&SceneEpistemicEvent> {
+        let mut scenes: Vec<_> = self.scenes.iter().collect();
+        scenes.sort_by_key(|s| (s.fabula_time, s.syuzhet_order));
+        scenes
+    }
+
+    /// Reads a graph from JSON and puts the scenes in the order of telling.
+    pub fn from_json(text: &str) -> Result<Self, serde_json::Error> {
+        let mut graph: Self = serde_json::from_str(text)?;
+        graph.scenes.sort_by_key(|s| s.syuzhet_order);
+        Ok(graph)
     }
 
     /// Computes the Fabula vs. Syuzhet timeline mapping
@@ -209,7 +228,9 @@ impl EpistemicGraph {
                 TimelineBeat {
                     scene_id: s.scene_id.clone(),
                     narrative_index: idx + 1,
-                    chronological_order: *chronological_ranks.get(&s.scene_id).unwrap_or(&(idx + 1)),
+                    chronological_order: *chronological_ranks
+                        .get(&s.scene_id)
+                        .unwrap_or(&(idx + 1)),
                     pov: s.pov_character.clone(),
                     is_flashback,
                     facts_disclosed_count: s.revealed_facts.len(),
@@ -221,12 +242,14 @@ impl EpistemicGraph {
     /// Returns a complete matrix snapshot: character -> fact -> KnowledgeState
     pub fn snapshot_knowledge(&self) -> HashMap<String, HashMap<String, KnowledgeState>> {
         let mut matrix: HashMap<String, HashMap<String, KnowledgeState>> = HashMap::new();
-        for scene in &self.scenes {
+        for scene in self.in_story_time() {
             for (fact_id, lie) in &scene.planted_lies {
                 for char_name in &scene.present_characters {
                     matrix.entry(char_name.clone()).or_default().insert(
                         fact_id.clone(),
-                        KnowledgeState::Misinformed { belief: lie.clone() },
+                        KnowledgeState::Misinformed {
+                            belief: lie.clone(),
+                        },
                     );
                 }
             }
@@ -242,8 +265,8 @@ impl EpistemicGraph {
         matrix
     }
 
-    /// Provides a curated demo graph (e.g. for Fleet / Sci-Fi Thriller plot)
-    pub fn mock_scifi_mystery() -> Self {
+    /// Three invented scenes that show what the check does.
+    pub fn sample() -> Self {
         let mut graph = Self::new();
 
         graph.register_fact(

@@ -5,11 +5,13 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 
+[lints]
+workspace = true
+
 [dependencies]
 writercraft-narrative = { path = "../writercraft-narrative" }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-tokio.workspace = true
 chrono.workspace = true
 rusqlite.workspace = true
