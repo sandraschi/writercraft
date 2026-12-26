@@ -1,0 +1,136 @@
+//! Slow work on a second thread: calls to a language model. One at a time.
+
+use craft_ai_core::chat::{self, Cancel, ChatMessage, ChatReply, ChatRequest};
+use craft_ai_core::{deepseek, providers, CraftAiConfig};
+use std::path::PathBuf;
+use std::sync::mpsc::{channel, Receiver};
+
+pub enum Task {
+    /// Write a draft with the model set up in `~/.craft/ai_config.json`.
+    Draft { prompt: String },
+    /// Search the web with DeepSeek. Leaves this computer and costs a little.
+    Research { notes: String, excerpt: String },
+    /// Read a scan with DeepSeek. The file leaves this computer.
+    Ocr { path: PathBuf },
+}
+
+pub struct Done {
+    pub title: String,
+    pub result: Result<String, String>,
+}
+
+/// What is known about the model that would write a draft.
+#[derive(Debug, Clone, Default)]
+pub struct Model {
+    pub label: String,
+    pub local: bool,
+    /// None while the check runs.
+    pub ready: Option<bool>,
+}
+
+#[derive(Default)]
+pub struct Jobs {
+    running: Option<(String, Receiver<Done>, Cancel)>,
+    probe: Option<Receiver<bool>>,
+    pub model: Model,
+}
+
+const RESEARCH_RULES: &str = "You are a research assistant for a manuscript. Search and read \
+pages. Every factual claim needs a source URL. If you cannot cite it, write [construction: what \
+to verify]. Do not write the chapter.";
+
+fn draft(prompt: String, cancel: &Cancel) -> Result<String, String> {
+    let request = ChatRequest {
+        messages: vec![ChatMessage::user(prompt)],
+        tools: Vec::new(),
+        max_tokens: 6000,
+        num_ctx: Some(16384),
+    };
+    let outcome =
+        chat::chat(&CraftAiConfig::load(), &request, cancel).map_err(|e| e.to_string())?;
+    match outcome.reply {
+        ChatReply::Text(text) => Ok(text),
+        ChatReply::ToolCalls { .. } => Err("the model asked for tools and wrote no text".into()),
+    }
+}
+
+impl Jobs {
+    /// Looks up the model and asks its server, in the background, whether it is there.
+    pub fn check_model(&mut self) {
+        let config = CraftAiConfig::load();
+        self.model = Model {
+            label: chat::label(&config),
+            local: chat::is_local(&config),
+            ready: None,
+        };
+        let (tx, rx) = channel();
+        self.probe = Some(rx);
+        std::thread::spawn(move || {
+            // The config names local servers "local"; the resolver knows that alias.
+            let ready = providers::resolve_provider(&config.provider).is_some_and(|kind| {
+                let report = providers::probe(&config, kind);
+                report.reachable && report.models.contains(&config.model)
+            });
+            let _ = tx.send(ready);
+        });
+    }
+
+    pub fn running(&self) -> Option<&str> {
+        self.running.as_ref().map(|(title, ..)| title.as_str())
+    }
+
+    pub fn cancel(&mut self) {
+        if let Some((_, _, cancel)) = &self.running {
+            cancel.cancel();
+        }
+    }
+
+    pub fn start(&mut self, task: Task, ctx: &eframe::egui::Context) -> Result<(), String> {
+        if let Some(title) = self.running() {
+            return Err(format!("{title} is still running"));
+        }
+        let title = match &task {
+            Task::Draft { .. } => format!("Draft by {}", self.model.label),
+            Task::Research { .. } => "Research by DeepSeek".to_string(),
+            Task::Ocr { .. } => "Page text by DeepSeek".to_string(),
+        };
+        let cancel = Cancel::new();
+        let (tx, rx) = channel();
+        self.running = Some((title.clone(), rx, cancel.clone()));
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let result = match task {
+                Task::Draft { prompt } => draft(prompt, &cancel),
+                Task::Research { notes, excerpt } => {
+                    let user = format!("Notes: {notes}\n\nChapter ending:\n{excerpt}");
+                    deepseek::research(RESEARCH_RULES, &user)
+                        .map(|r| {
+                            format!(
+                                "{}\n\n({} searches, {} pages read, about ${:.4})",
+                                r.text,
+                                r.search_requests,
+                                r.fetch_requests,
+                                r.estimate_usd()
+                            )
+                        })
+                        .map_err(|e| e.to_string())
+                }
+                Task::Ocr { path } => deepseek::ocr_file(&path).map_err(|e| e.to_string()),
+            };
+            let _ = tx.send(Done { title, result });
+            ctx.request_repaint();
+        });
+        Ok(())
+    }
+
+    /// Call once per frame. Returns a job that has just ended.
+    pub fn poll(&mut self) -> Option<Done> {
+        if let Some(ready) = self.probe.as_ref().and_then(|rx| rx.try_recv().ok()) {
+            self.model.ready = Some(ready);
+            self.probe = None;
+        }
+        let done = self.running.as_ref()?.1.try_recv().ok()?;
+        self.running = None;
+        Some(done)
+    }
+}
