@@ -40,6 +40,9 @@ pub struct FleetBookInspection {
     pub missing_chapters: Vec<String>,
 }
 
+/// Entries looked at per folder: a temp or download folder can hold tens of thousands.
+const LOOK_AT: usize = 2000;
+
 /// The folder that holds the books: `WRITERCRAFT_BOOKS`, or the nearest folder above the
 /// working directory or the program that has a book directly inside it.
 pub fn books_dir() -> Option<PathBuf> {
@@ -48,7 +51,10 @@ pub fn books_dir() -> Option<PathBuf> {
     }
     let has_book = |dir: &Path| {
         fs::read_dir(dir).is_ok_and(|mut entries| {
-            entries.any(|e| e.is_ok_and(|e| e.path().join("book.toml").is_file()))
+            entries
+                .by_ref()
+                .take(LOOK_AT)
+                .any(|e| e.is_ok_and(|e| e.path().join("book.toml").is_file()))
         })
     };
     [std::env::current_dir().ok(), std::env::current_exe().ok()]

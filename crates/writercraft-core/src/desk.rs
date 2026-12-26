@@ -29,6 +29,8 @@ pub enum DeskError {
     BadName(String),
     #[error("the chapter order of this book lives in its book.toml; change it there")]
     OrderInBookToml,
+    #[error("the output file must end in .html, .md or .typ")]
+    Format,
     #[error("{path}: {source}")]
     Io {
         path: PathBuf,
@@ -284,7 +286,32 @@ impl Project {
         };
         write_atomic(&self.chapter_path(&buffer.name), out.as_bytes())?;
         buffer.base = buffer.text.clone();
+        self.drop_stash(&buffer.name);
         Ok(())
+    }
+
+    fn stash_path(&self, name: &str) -> PathBuf {
+        self.history_dir.join("unsaved").join(name)
+    }
+
+    /// Puts unsaved text aside, for the case that the program or the computer stops.
+    pub fn stash(&self, buffer: &Buffer) -> Result<()> {
+        check_name(&buffer.name)?;
+        let path = self.stash_path(&buffer.name);
+        let dir = self.history_dir.join("unsaved");
+        fs::create_dir_all(&dir).map_err(io(&dir))?;
+        write_atomic(&path, buffer.text.as_bytes())
+    }
+
+    /// Text put aside by [`Project::stash`] that never reached the chapter file.
+    pub fn stashed(&self, buffer: &Buffer) -> Option<String> {
+        let text = fs::read_to_string(self.stash_path(&buffer.name)).ok()?;
+        (text != buffer.text).then_some(text)
+    }
+
+    pub fn drop_stash(&self, name: &str) {
+        // Nothing put aside is the normal case, so a missing file is fine.
+        let _ = fs::remove_file(self.stash_path(name));
     }
 
     /// Writes the buffer next to the original as `<name>-mine-<time>.md`, for a conflict.
@@ -388,6 +415,24 @@ impl Project {
         }
         Ok(out)
     }
+
+    /// Writes the manuscript as `.html`, `.md` or `.typ`, whichever the file name ends in.
+    pub fn export(&self, out: &Path) -> Result<()> {
+        let (title, author) = (&self.meta.title, &self.meta.author);
+        let text = self.manuscript()?;
+        let written = match out.extension().and_then(|e| e.to_str()) {
+            Some("html") => crate::manuscript::to_html(title, author, &text),
+            Some("typ") => crate::scholar::ScholarAuditor::export_to_typst(
+                title,
+                &[author.as_str()],
+                "",
+                &text,
+            ),
+            Some("md") => text,
+            _ => return Err(DeskError::Format),
+        };
+        write_atomic(out, written.as_bytes())
+    }
 }
 
 /// Title of a chapter: its first `# ` heading, or the file name without number and ending.
@@ -484,6 +529,21 @@ mod tests {
         );
     }
 
+    #[test]
+    fn unsaved_text_can_be_brought_back() {
+        let t = Tmp::new();
+        let p = t.project();
+        let mut b = p.read("01-chapter-one.md").unwrap();
+        assert_eq!(p.stashed(&b), None);
+        b.text.push_str("Not saved yet.");
+        p.stash(&b).unwrap();
+
+        // A new start reads the old file and finds the text that was put aside.
+        let again = p.read(&b.name).unwrap();
+        assert_eq!(p.stashed(&again).as_deref(), Some(b.text.as_str()));
+        p.save(&mut b).unwrap();
+        assert_eq!(p.stashed(&p.read(&b.name).unwrap()), None);
+    }
     #[test]
     fn windows_line_endings_are_kept() {
         let t = Tmp::new();
