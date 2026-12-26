@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 - 2026-12-26
 
 ### New
 
@@ -17,6 +17,7 @@
   Ctrl and the mouse wheel.
 - `writercraft --smoke`, `craft-gates.toml` and a `justfile`.
 - MCP tools `writercraft_revise` and `writercraft_project`.
+- The prompt for a draft tells a story from a factual text. In a story the model no longer leaves gaps.
 
 ### Changed
 

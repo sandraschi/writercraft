@@ -18,10 +18,10 @@ What WriterCraft does not do, or does and has not been checked. Last gone throug
 
 ## Not checked
 
-- **Models.** Drafting, research and text recognition were tested with a made-up answer, never against
-  a live service in an automated test. The readiness check on the welcome screen did reach a local
-  Ollama on 2026-12-26.
-- **Installer and release scripts** have not been run for this version.
+- **Online models, research and text recognition** were tested with a made-up answer only. Drafting with
+  a local model is tested: `cargo test -p writercraft-app live_model -- --ignored` drives the window
+  against the model you have set up (Ollama, gemma4:12b, 2026-12-26).
+- **Installer.** Tried by hand for each release on one Windows 11 computer. Results are in `BUILD_LOG.md`.
 - **Screen readers.** Every text field has a name and the tests fail if one is missing. Nobody has
   used the program with a screen reader.
 - **Very long chapters.** The marks are worked out for the whole chapter after a change. No timing has

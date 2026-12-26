@@ -274,3 +274,56 @@ fn a_model_answer_is_shown_and_kept_out_of_the_text() {
     assert!(h.state().desk.text().ends_with("Machine words.\n"));
     assert_eq!(on_disk(&dir), TEXT);
 }
+
+/// Needs the model set up in `~/.craft/ai_config.json`. Run it before a release:
+/// `cargo test -p writercraft-app live_model -- --ignored --nocapture`
+#[test]
+#[ignore = "asks a real language model"]
+fn live_model_writes_a_draft_and_can_be_stopped() {
+    fn until(h: &mut Harness<'static, App>, what: &str, ready: impl Fn(&App) -> bool) {
+        let start = std::time::Instant::now();
+        while !ready(h.state()) {
+            assert!(start.elapsed().as_secs() < 300, "waited too long: {what}");
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            h.run_steps(1);
+        }
+        println!("{what}: {:.1} s", start.elapsed().as_secs_f32());
+        h.run_steps(3);
+    }
+    let dir = project();
+    let mut h = window(Some(&dir), View::Desk);
+    act(&mut h, "pane.draft");
+    h.state_mut().sh.jobs.check_model();
+    assert!(h.state().sh.jobs.model.local, "not a local model");
+    until(&mut h, "model found", |a| {
+        a.sh.jobs.model.ready == Some(true)
+    });
+    h.get_by_role_and_label(
+        egui::accesskit::Role::MultilineTextInput,
+        "What happens or what is argued",
+    )
+    .click();
+    h.run_steps(2);
+    h.event(Event::Text(
+        "She finds a wet coat in the hall. It is not her father's.".into(),
+    ));
+    h.run_steps(2);
+
+    h.get_by_label("Write a rough draft").click();
+    h.run_steps(3);
+    assert!(h.state().sh.jobs.running().is_some());
+    until(&mut h, "draft", |a| a.sh.jobs.running().is_none());
+    h.get_by_label("Append here").click();
+    h.run_steps(3);
+    let text = h.state().desk.text().to_string();
+    let draft = text.strip_prefix(TEXT).unwrap();
+    println!("{draft}");
+    assert!(draft.split_whitespace().count() > 50);
+    assert_eq!(on_disk(&dir), TEXT, "nothing is saved without asking");
+
+    h.get_by_label("Write a rough draft").click();
+    h.run_steps(3);
+    std::thread::sleep(std::time::Duration::from_secs(2));
+    h.get_by_label("Stop").click();
+    until(&mut h, "stopped", |a| a.sh.jobs.running().is_none());
+}

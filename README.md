@@ -24,8 +24,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-craft.ps1
 
 Installs the Windows app and the CLI (Start Menu shortcut, CLI on the user PATH). `-RegisterClients` also registers the MCP exe with the IDEs that are installed. `-Clients cursor,claude-desktop` limits that list. `-Mcpb` installs the Claude Desktop extension bundle.
 
-The newest published release is v0.3.1. The desk, the revision pass and projects described here are
-newer than that; build from source to get them.
+This page describes version 0.5.0. Finished downloads are on the
+[releases page](https://github.com/sandraschi/writercraft/releases).
 
 ---
 
@@ -45,7 +45,8 @@ newer than that; build from source to get them.
 | BibTeX and open claims | Implemented | Common entry types |
 | Books with a `book.toml` | Implemented | Readability formulas are for English |
 | Calibre search | Implemented | Read only |
-| Drafting with a model, research, text recognition | Partial | Needs a model or your own DeepSeek key; no automated test against a live service |
+| Drafting with a model | Implemented | Tested with Ollama and gemma4:12b |
+| Web research and text recognition | Partial | Need your own DeepSeek key; not tested against the live service |
 | Interface in other languages | Planned | English only |
 
 [docs/gaps.md](docs/gaps.md) lists what is missing and what has not been checked.

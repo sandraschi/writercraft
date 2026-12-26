@@ -88,11 +88,14 @@ pub fn drafting_prompt(req: &ChapterDraftRequest) -> String {
     }
     p.push_str(
         "\nRules:\n\
-         - Use only facts given above. Where the text needs a fact you were not given, write \
-         [construction: what to look up] in its place.\n\
+         - In a story, choose the details yourself: name the thing, the smell, the colour. Never \
+         leave a gap or a note in square brackets. Keep to the people and events given above.\n\
+         - In an essay or a factual book, use only facts given above. Where the argument needs one \
+         you were not given, write [construction: what to look up] in its place.\n\
          - Plain words. No \"not X, but Y\", no lists of three by habit, no closing summary.\n\
          - Avoid delve, tapestry, testament to, pivotal, seamless and phrases like them.\n\
-         - Vary the length of the sentences.\n\
+         - Mix sentences of four words with sentences of thirty. Join actions that belong together \
+         in one sentence. Do not begin more than two sentences in a row with the same word.\n\
          - Return the chapter as Markdown, starting with a # heading, and nothing else.\n",
     );
     p
