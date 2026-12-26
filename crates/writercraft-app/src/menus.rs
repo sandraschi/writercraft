@@ -123,6 +123,7 @@ fn write(sh: &Shared) -> Menu {
     let genres = [
         ("Romance", "romance"),
         ("Thriller", "thriller"),
+        ("Action", "action"),
         ("Science fiction", "scifi"),
         ("All tropes at once", "frankenstein"),
     ];

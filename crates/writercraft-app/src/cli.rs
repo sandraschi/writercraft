@@ -2,7 +2,7 @@ use clap::{Parser, Subcommand};
 use std::fs;
 use std::path::{Path, PathBuf};
 use writercraft_core::desk::{data_dir, Project};
-use writercraft_core::{fleet_book, manuscript, scholar::ScholarAuditor, WriterEngine};
+use writercraft_core::{fleet_book, WriterEngine};
 
 type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -261,17 +261,7 @@ fn run(cli: Cli) -> Fallible<()> {
             println!("{total:>8}  {}", project.meta.title);
         }
         Commands::Export { dir, out } => {
-            let project = Project::open(&dir, &data_dir())?;
-            let (meta, text) = (&project.meta, project.manuscript()?);
-            let written = match out.extension().and_then(|e| e.to_str()) {
-                Some("html") => manuscript::to_html(&meta.title, &meta.author, &text),
-                Some("typ") => {
-                    ScholarAuditor::export_to_typst(&meta.title, &[&meta.author], "", &text)
-                }
-                Some("md") => text,
-                _ => return Err("the output file must end in .html, .md or .typ".into()),
-            };
-            fs::write(&out, written)?;
+            Project::open(&dir, &data_dir())?.export(&out)?;
             println!("{}", out.display());
         }
         Commands::Scenes { project } => print(&engine_for(project.as_deref())?.active_scenes)?,
@@ -355,10 +345,8 @@ fn run(cli: Cli) -> Fallible<()> {
                     }
                 }
             };
-            match engine.search_calibre(&lib_path, &query, limit) {
-                Ok(books) => println!("{}", serde_json::to_string_pretty(&books)?),
-                Err(e) => return Err(e.into()),
-            }
+            let books = engine.search_calibre(&lib_path, &query, limit)?;
+            println!("{}", serde_json::to_string_pretty(&books)?);
         }
         Commands::Lint { path } => {
             let content = fs::read_to_string(&path)?;
@@ -394,10 +382,8 @@ fn run(cli: Cli) -> Fallible<()> {
                 .file_stem()
                 .and_then(|s| s.to_str())
                 .unwrap_or("Chapter");
-            match engine.companion_syndicate(title, &content, Some(&out_dir)) {
-                Ok(syn) => println!("{}", serde_json::to_string_pretty(&syn)?),
-                Err(e) => return Err(e.into()),
-            }
+            let syn = engine.companion_syndicate(title, &content, Some(&out_dir))?;
+            println!("{}", serde_json::to_string_pretty(&syn)?);
         }
         Commands::Essays => {
             let list = engine.list_craft_essays();

@@ -30,3 +30,6 @@ serde_json.workspace = true
 
 [build-dependencies]
 chrono.workspace = true
+
+[dev-dependencies]
+egui_kittest = { version = "0.37", features = ["eframe"] }

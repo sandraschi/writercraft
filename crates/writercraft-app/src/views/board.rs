@@ -151,6 +151,7 @@ impl Board {
                     for (label, id) in [
                         ("Romance", "romance"),
                         ("Thriller", "thriller"),
+                        ("Action", "action"),
                         ("Science fiction", "scifi"),
                         ("All tropes at once", "frankenstein"),
                     ] {
