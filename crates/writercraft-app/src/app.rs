@@ -455,7 +455,11 @@ impl App {
                                 ui.selectable_value(&mut s.prose_font, f, f.label());
                             }
                         });
-                    ui.add(egui::Slider::new(&mut s.prose_size, 12.0..=36.0).text("size"));
+                    ui.add(
+                        egui::Slider::new(&mut s.prose_size, 12.0..=36.0)
+                            .text("size")
+                            .trailing_fill(true),
+                    );
                 });
                 // Not the shared kit's card: it also offers backdrops, which nothing here paints.
                 ui.horizontal(|ui| {
