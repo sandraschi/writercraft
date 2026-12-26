@@ -15,6 +15,7 @@
     McpBin      = 'writercraft-mcp'
     McpArgs     = @('mcp')
     McpSmoke    = @('mcp')
+    ExtraBins   = @('writercraft-mcp:writercraft-mcp')   # so that the installer brings the MCP server too
     Installer   = $true
     Mcpb        = $true
 }
