@@ -4,7 +4,7 @@
 **Version:** 1.0.0  
 **Status:** Active  
 **Domain:** Distraction-Free Long-Form Authoring, Narrative Graphs, Canon Analytics  
-**Standard Port:** 14124  
+**Port:** none. The MCP server uses stdio only (the registry has 14121 reserved; this file once said 14124)  
 **Parent Standard:** [`RUST_ARTCRAFT_STANDARD.md`](../../mcp-central-docs/standards/RUST_ARTCRAFT_STANDARD.md)  
 **Menu Bar Standard:** [`CRAFT_MENU_BAR_STANDARD.md`](../../mcp-central-docs/standards/rust-artcraft/CRAFT_MENU_BAR_STANDARD.md)  
 
