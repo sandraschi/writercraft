@@ -8,7 +8,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.3.1"
+version = "0.4.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 authors = ["Antigravity Craft Collective"]
@@ -17,9 +17,24 @@ authors = ["Antigravity Craft Collective"]
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "2.0"
-tokio = { version = "1.43", features = ["full"] }
-rusqlite = { version = "0.40", features = ["bundled"] }
-eframe = { version = "0.37", default-features = false, features = ["default_fonts", "wgpu"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
+eframe = { version = "0.37", default-features = false, features = ["default_fonts", "wgpu", "accesskit"] }
 egui = "0.37"
 clap = { version = "4.5", features = ["derive"] }
 chrono = { version = "0.4", features = ["serde"] }
+rfd = "0.17"
+
+# Shared craft kits (CRAFT_SHARED_CRATES.md). craft-ai-core has to stay on the aicraft rev that
+# craft-biz-ui pins, or the build carries two copies of it.
+craft-biz-ui = { git = "https://github.com/sandraschi/craft-biz", tag = "v0.3.11", default-features = false }
+craft-ai-core = { git = "https://github.com/sandraschi/aicraft", rev = "fe0139000e197474d92d49e75eb0cacdd2c07d4e" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+unimplemented = "deny"
+todo = "deny"

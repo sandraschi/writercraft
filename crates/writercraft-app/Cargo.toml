@@ -5,6 +5,9 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 
+[lints]
+workspace = true
+
 [[bin]]
 name = "writercraft"
 path = "src/main.rs"
@@ -15,13 +18,15 @@ path = "src/cli.rs"
 
 [dependencies]
 writercraft-core = { path = "../writercraft-core" }
-craft-ai-core = { path = "../../../aicraft/crates/craft-ai-core" }
 writercraft-narrative = { path = "../writercraft-narrative" }
+craft-ai-core.workspace = true
+craft-biz-ui.workspace = true
 eframe.workspace = true
 egui.workspace = true
 clap.workspace = true
+rfd.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-tokio.workspace = true
-thiserror.workspace = true
+
+[build-dependencies]
 chrono.workspace = true

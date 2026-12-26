@@ -63,21 +63,33 @@ impl NarrativeModel {
                 title: "The Static in the Wire".to_string(),
                 pov_character: "Dr. Elena Vance".to_string(),
                 dramatic_goal: "Calibrate the deep-crust radio observatory".to_string(),
-                conflict_obstacle: "Unexpected non-random microwave harmonics disrupt baseline".to_string(),
-                outcome_disaster: "Signal locks onto local power grid; blackouts ripple across the valley".to_string(),
+                conflict_obstacle: "Unexpected non-random microwave harmonics disrupt baseline"
+                    .to_string(),
+                outcome_disaster:
+                    "Signal locks onto local power grid; blackouts ripple across the valley"
+                        .to_string(),
                 emotional_valence: -0.4,
-                associated_tropes: vec!["Call to Adventure".to_string(), "Ghost in the Machine".to_string()],
+                associated_tropes: vec![
+                    "Call to Adventure".to_string(),
+                    "Ghost in the Machine".to_string(),
+                ],
             },
             SceneCard {
                 scene_id: "SCENE-02".to_string(),
                 act_number: 1,
                 title: "The Emergency Directorate".to_string(),
                 pov_character: "Director Marcus Thorne".to_string(),
-                dramatic_goal: "Suppress panic and isolate the subterranean observatory".to_string(),
-                conflict_obstacle: "Elena refuses to shut down the buffer without archiving telemetry".to_string(),
-                outcome_disaster: "Elena flees into the salt tunnels with the sovereign data drive".to_string(),
+                dramatic_goal: "Suppress panic and isolate the subterranean observatory"
+                    .to_string(),
+                conflict_obstacle:
+                    "Elena refuses to shut down the buffer without archiving telemetry".to_string(),
+                outcome_disaster: "Elena flees into the salt tunnels with the sovereign data drive"
+                    .to_string(),
                 emotional_valence: -0.7,
-                associated_tropes: vec!["Point of No Return".to_string(), "The Cassandra Truth".to_string()],
+                associated_tropes: vec![
+                    "Point of No Return".to_string(),
+                    "The Cassandra Truth".to_string(),
+                ],
             },
         ]
     }

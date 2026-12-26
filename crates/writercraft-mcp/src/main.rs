@@ -1,14 +1,12 @@
-//! WriterCraft MCP Server
+//! WriterCraft MCP server: JSON-RPC over stdio, one message per line.
 //!
-//! Exposes corkboard scene cards, TV Tropes cataloging,
-//! Fountain screenplay analysis, Flesch-Kincaid readability,
-//! Calibre library connector, deep chapter analysis, and fleet book continuation
-//! as FastMCP JSON-RPC tools on port 14121 and stdio.
-
+//! Run it with `--stdio` or `mcp`. It opens no port and calls no language model.
 use serde_json::{json, Value};
 use std::io::{self, BufRead};
-use std::path::Path;
-use writercraft_core::WriterEngine;
+use std::path::{Path, PathBuf};
+use writercraft_core::desk::{data_dir, Project};
+use writercraft_core::epistemic_matrix::EpistemicGraph;
+use writercraft_core::{fleet_book, WriterEngine};
 
 /// Newest MCP revision this server speaks.
 const PROTOCOL_VERSION: &str = "2026-07-28";
@@ -34,9 +32,35 @@ fn negotiate_protocol(params: Option<&serde_json::Value>) -> &'static str {
         .unwrap_or(PROTOCOL_VERSION)
 }
 
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let port: u16 = 14121;
+/// A book given as a folder, or as the name of a folder among the books.
+fn book_path(book: &str) -> Result<PathBuf, String> {
+    if book.is_empty() {
+        return Err("name a book or give its folder".into());
+    }
+    if Path::new(book).is_dir() {
+        return Ok(PathBuf::from(book));
+    }
+    let dir = fleet_book::books_dir().ok_or("no books found; set WRITERCRAFT_BOOKS")?;
+    let path = dir.join(book);
+    if path.is_dir() {
+        Ok(path)
+    } else {
+        Err(format!("no book {book:?} in {}", dir.display()))
+    }
+}
+
+/// Scene cards of a project folder, or the two sample scenes when none is named.
+fn load_scenes(engine: &mut WriterEngine, arguments: &Value) -> Result<bool, String> {
+    let Some(dir) = arguments.get("project_dir").and_then(Value::as_str) else {
+        *engine = WriterEngine::new();
+        return Ok(true);
+    };
+    let project = Project::open(Path::new(dir), &data_dir()).map_err(|e| e.to_string())?;
+    engine.set_scenes(project.meta.scenes);
+    Ok(false)
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut engine = WriterEngine::new();
 
     // Check if arguments contain --stdio or if stdin is piped
@@ -44,44 +68,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let is_stdio = args.iter().any(|a| a == "--stdio" || a == "mcp");
 
     if !is_stdio && args.len() <= 1 {
-        // Human/diagnostic start
-        let arc = engine.analyze_narrative_arc()?;
-        let calibre_libs = engine.discover_calibre_libraries();
         let status = json!({
-            "status": "ready",
             "mcp_server": "writercraft",
-            "port": port,
-            "capabilities": [
-                "CorkboardSceneManagement",
-                "TropeCatalogIntegration",
-                "GenreBeatSheetGeneration",
-                "FountainScreenplayParsing",
-                "FleschKincaidReadabilityAudit",
-                "AiTellDetection",
-                "ScholarBibTexParsing",
-                "ConstructionClaimLedger",
-                "FleetBookInspection",
-                "FleetChapterDeepAnalysis",
-                "FleetBookContinuationSynthesis",
-                "CalibreLibraryConnector"
-            ],
-            "scene_count": engine.active_scenes.len(),
-            "average_valence": arc.average_valence,
-            "climax_scene_id": arc.max_tension_scene_id,
-            "calibre_libraries_discovered": calibre_libs.len(),
-            "fleet_books_connected": [
-                "on-ai-takeover",
-                "on-hyperwar",
-                "on-hyperart",
-                "on-metacraft",
-                "on-hypermind"
-            ]
+            "version": env!("CARGO_PKG_VERSION"),
+            "transport": "stdio; start with --stdio",
+            "calibre_libraries": engine.discover_calibre_libraries().len(),
+            "books_dir": fleet_book::books_dir(),
         });
-        println!("[writercraft-mcp] Initializing FastMCP engine on port {}...", port);
-        println!("[writercraft-mcp] Status:\n{}", serde_json::to_string_pretty(&status)?);
+        println!("{}", serde_json::to_string_pretty(&status)?);
         return Ok(());
     }
-
     // stdio JSON-RPC loop for agent protocol
     let stdin = io::stdin();
     let mut stdout = io::stdout();
@@ -98,7 +94,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
 
         if let Ok(req) = serde_json::from_str::<Value>(trimmed) {
-            let id = req.get("id").cloned().unwrap_or(Value::Null);
+            // A message without an id is a notification and must not be answered.
+            let Some(id) = req.get("id").cloned() else {
+                continue;
+            };
             let method = req.get("method").and_then(|m| m.as_str()).unwrap_or("");
 
             let response = match method {
@@ -107,28 +106,47 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     "id": id,
                     "result": {
                         "protocolVersion": negotiate_protocol(req.get("params")),
-                        "serverInfo": { "name": "writercraft-mcp", "version": "0.3.1" },
+                        "serverInfo": { "name": "writercraft-mcp", "version": env!("CARGO_PKG_VERSION") },
                         "capabilities": { "tools": {} }
                     }
                 }),
+                "ping" => json!({ "jsonrpc": "2.0", "id": id, "result": {} }),
                 "tools/list" => json!({
                     "jsonrpc": "2.0",
                     "id": id,
                     "result": {
                         "tools": [
                             {
+                                "name": "writercraft_revise",
+                                "description": "Revision pass over a text: stock phrases, contrast frames, lists of three, hedges, filter verbs, adverbs on dialogue, passives, echoes, long sentences, repeated openings, even rhythm. Every finding has line, byte offsets and a note. Changes nothing",
+                                "inputSchema": {
+                                    "type": "object",
+                                    "properties": { "text": { "type": "string" } },
+                                    "required": ["text"]
+                                }
+                            },
+                            {
+                                "name": "writercraft_project",
+                                "description": "Read a writing project: title, author, chapter order, word counts, target. Read only",
+                                "inputSchema": {
+                                    "type": "object",
+                                    "properties": { "project_dir": { "type": "string" } },
+                                    "required": ["project_dir"]
+                                }
+                            },
+                            {
                                 "name": "writercraft_scenes",
-                                "description": "List all scene cards in the active manuscript corkboard",
-                                "inputSchema": { "type": "object", "properties": {} }
+                                "description": "Scene cards of a project folder; without project_dir, two built-in sample scenes",
+                                "inputSchema": { "type": "object", "properties": { "project_dir": { "type": "string" } } }
                             },
                             {
                                 "name": "writercraft_arc",
-                                "description": "Analyze narrative tension, emotional valence curve, and climax scene",
-                                "inputSchema": { "type": "object", "properties": {} }
+                                "description": "Mean mood, lowest scene and tropes of a project's scene cards; without project_dir, of the sample scenes",
+                                "inputSchema": { "type": "object", "properties": { "project_dir": { "type": "string" } } }
                             },
                             {
                                 "name": "writercraft_generate_beats",
-                                "description": "Generate a high-velocity beat sheet by genre (e.g. romance, thriller, scifi)",
+                                "description": "Template beat sheet by genre (romance, thriller, scifi, horror and others)",
                                 "inputSchema": {
                                     "type": "object",
                                     "properties": {
@@ -141,12 +159,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             },
                             {
                                 "name": "writercraft_tropes",
-                                "description": "Query the curated TV Tropes and story mechanics index",
+                                "description": "List the trope catalog",
                                 "inputSchema": { "type": "object", "properties": {} }
                             },
                             {
                                 "name": "writercraft_parse_fountain",
-                                "description": "Parse Fountain screenplay format into scene cards, character speaking stats, and run-time estimates",
+                                "description": "Parse a Fountain screenplay into scenes, lines per character and a page estimate",
                                 "inputSchema": {
                                     "type": "object",
                                     "properties": { "text": { "type": "string" } },
@@ -155,7 +173,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             },
                             {
                                 "name": "writercraft_readability_audit",
-                                "description": "Score Flesch-Kincaid readability, sentence complexity, and detect AI tells/cliches",
+                                "description": "Flesch and Flesch-Kincaid scores (English) and a count of stock phrases",
                                 "inputSchema": {
                                     "type": "object",
                                     "properties": { "text": { "type": "string" } },
@@ -178,7 +196,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             },
                             {
                                 "name": "writercraft_claim_audit",
-                                "description": "Extract [construction] unverified claim flags from a manuscript",
+                                "description": "List the [construction: ...] marks, which flag claims that still need a source",
                                 "inputSchema": {
                                     "type": "object",
                                     "properties": {
@@ -190,7 +208,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             },
                             {
                                 "name": "writercraft_bibtex_parse",
-                                "description": "Parse BibTeX citations and generate a structured citation index",
+                                "description": "Parse BibTeX entries",
                                 "inputSchema": {
                                     "type": "object",
                                     "properties": { "bib_content": { "type": "string" } },
@@ -199,7 +217,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             },
                             {
                                 "name": "writercraft_fleet_book_inspect",
-                                "description": "Inspect a fleet book (e.g. on-metacraft, on-ai-takeover) or scan all 5 books",
+                                "description": "Word counts, readability and open claims of a book that has a book.toml; empty or \"all\" scans every book",
                                 "inputSchema": {
                                     "type": "object",
                                     "properties": { "slug_or_path": { "type": "string" } }
@@ -207,7 +225,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             },
                             {
                                 "name": "writercraft_chapter_deep_analysis",
-                                "description": "Deep multi-dimensional analysis of a chapter (readability, claims, AI tells, tension)",
+                                "description": "One chapter: readability, open claims, sentence rhythm, share of dialogue, last paragraph",
                                 "inputSchema": {
                                     "type": "object",
                                     "properties": {
@@ -219,7 +237,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             },
                             {
                                 "name": "writercraft_continuation_synthesize",
-                                "description": "Synthesize continuation beats and prompt for a fleet book chapter",
+                                "description": "What the next chapter has to pick up from this one, and a drafting prompt",
                                 "inputSchema": {
                                     "type": "object",
                                     "properties": {
@@ -231,7 +249,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             },
                             {
                                 "name": "writercraft_calibre_libraries",
-                                "description": "Discover all local Calibre libraries registered on the system",
+                                "description": "List the Calibre libraries on this computer. Read only",
                                 "inputSchema": { "type": "object", "properties": {} }
                             },
                             {
@@ -249,7 +267,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             },
                             {
                                 "name": "writercraft_style_lint",
-                                "description": "Deterministic linter against Claude-ese, loadbearing/tapestry tells, triads, and contrast frames",
+                                "description": "Grade a text for stock phrases, contrast frames, lists of three and hedges. For positions and more rules use writercraft_revise",
                                 "inputSchema": {
                                     "type": "object",
                                     "properties": { "text": { "type": "string" } },
@@ -258,23 +276,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             },
                             {
                                 "name": "writercraft_companion_draft",
-                                "description": "AI writing companion drafts next chapter given constraints, hints, and zero-slop rules",
+                                "description": "Plan the next chapter from your notes and build a drafting prompt from them. Calls no model and writes no prose; lists what the notes leave open",
                                 "inputSchema": {
                                     "type": "object",
                                     "properties": {
-                                        "book_slug": { "type": "string" },
+                                        "book_title": { "type": "string" },
                                         "preceding_title": { "type": "string" },
                                         "ending_excerpt": { "type": "string" },
-                                        "hints": { "type": "string" },
-                                        "thesis": { "type": "string" },
-                                        "tone": { "type": "string" }
+                                        "hints": { "type": "string", "description": "What happens or is argued, one point per line" },
+                                        "thesis": { "type": "string", "description": "What the chapter is about, in one sentence" },
+                                        "tone": { "type": "string" },
+                                        "target_words": { "type": "integer" }
                                     },
-                                    "required": ["book_slug", "preceding_title", "ending_excerpt"]
+                                    "required": ["book_title", "preceding_title", "ending_excerpt"]
                                 }
                             },
                             {
                                 "name": "writercraft_companion_syndicate",
-                                "description": "Draft companion Blogpost and Hacker News notes staged locally in outbox/ (never sent unasked)",
+                                "description": "Draft a blog post and a Hacker News text from the chapter's own sentences into a local folder. Sends nothing",
                                 "inputSchema": {
                                     "type": "object",
                                     "properties": {
@@ -287,12 +306,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             },
                             {
                                 "name": "writercraft_list_craft_essays",
-                                "description": "List all literary essays, rhetorical treatises, trope catalogs, and publishing guides",
+                                "description": "List the essays on craft",
                                 "inputSchema": { "type": "object", "properties": {} }
                             },
                             {
                                 "name": "writercraft_read_craft_essay",
-                                "description": "Read full text of a craft essay by slug (dialectic, canon, tropes, publishing)",
+                                "description": "Read an essay: dialectic, canon, frontier, tropes or publishing",
                                 "inputSchema": {
                                     "type": "object",
                                     "properties": {
@@ -303,7 +322,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             },
                             {
                                 "name": "writercraft_frankenstein_beats",
-                                "description": "Generate the satirical Frankenstein Smorgasbord beat sheet combining Romance, Sci-Fi, Thrillers, and Prestige Gloom",
+                                "description": "The satirical Frankenstein Smorgasbord beat sheet: seven genres' worst habits in one plot",
                                 "inputSchema": {
                                     "type": "object",
                                     "properties": {
@@ -314,12 +333,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             },
                             {
                                 "name": "writercraft_epistemic_validate",
-                                "description": "Validate epistemic secret matrix, plot holes, and Fabula vs Syuzhet timeline",
-                                "inputSchema": { "type": "object", "properties": {} }
+                                "description": "Who knows what when: finds people who act on facts they have not learned yet. Without graph it checks the built-in sample and returns it as a pattern to copy",
+                                "inputSchema": {
+                                    "type": "object",
+                                    "properties": { "graph": { "type": "object", "description": "{ facts: { id: {...} }, scenes: [...] }, shaped as in the sample" } }
+                                }
                             },
                             {
                                 "name": "writercraft_idiolect_audit",
-                                "description": "Profile character voice distinctiveness, cadence variance, lexical richness (TTR), and POV head-hopping",
+                                "description": "Compare how the characters of a Fountain script speak, and find slips of point of view",
                                 "inputSchema": {
                                     "type": "object",
                                     "properties": {
@@ -331,38 +353,85 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             },
                             {
                                 "name": "writercraft_fleet_harmonize",
-                                "description": "Harmonize terminology, autonomy ladders, and open [construction] claims across the 5 fleet books",
+                                "description": "Across all books: mentions of the autonomy levels L0-L4, terms written two ways, open claims",
                                 "inputSchema": { "type": "object", "properties": {} }
                             }
                         ]
                     }
                 }),
                 "tools/call" => {
-                    let tool_name = req.get("params")
+                    let tool_name = req
+                        .get("params")
                         .and_then(|p| p.get("name"))
                         .and_then(|n| n.as_str())
                         .unwrap_or("");
-                    let arguments = req.get("params")
+                    let arguments = req
+                        .get("params")
                         .and_then(|p| p.get("arguments"))
                         .cloned()
                         .unwrap_or(json!({}));
 
-                    let repos_dir = if Path::new("on-metacraft").exists() {
-                        Path::new(".")
-                    } else {
-                        Path::new("..")
-                    };
-
                     let call_result: Value = match tool_name {
-                        "writercraft_scenes" => json!({ "scenes": engine.active_scenes }),
-                        "writercraft_arc" => match engine.analyze_narrative_arc() {
-                            Ok(arc) => json!(arc),
-                            Err(e) => json!({ "error": e.to_string() }),
+                        "writercraft_revise" => {
+                            let text = arguments.get("text").and_then(|v| v.as_str()).unwrap_or("");
+                            json!(engine.revise(text))
+                        }
+                        "writercraft_project" => {
+                            let dir = arguments
+                                .get("project_dir")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("");
+                            match Project::open(Path::new(dir), &data_dir()) {
+                                Ok(p) => {
+                                    let chapters: Vec<Value> = p
+                                        .chapters
+                                        .iter()
+                                        .map(|name| match p.read(name) {
+                                            Ok(b) => json!({ "file": name, "words": engine.revise(&b.text).words }),
+                                            Err(e) => json!({ "file": name, "error": e.to_string() }),
+                                        })
+                                        .collect();
+                                    json!({
+                                        "title": p.meta.title,
+                                        "author": p.meta.author,
+                                        "target_words": p.meta.target_words,
+                                        "scene_cards": p.meta.scenes.len(),
+                                        "chapters": chapters
+                                    })
+                                }
+                                Err(e) => json!({ "error": e.to_string() }),
+                            }
+                        }
+                        "writercraft_scenes" => match load_scenes(&mut engine, &arguments) {
+                            Ok(sample) => {
+                                json!({ "is_sample": sample, "scenes": engine.active_scenes })
+                            }
+                            Err(e) => json!({ "error": e }),
                         },
+                        "writercraft_arc" => {
+                            match load_scenes(&mut engine, &arguments).and_then(|sample| {
+                                Ok((
+                                    sample,
+                                    engine.analyze_narrative_arc().map_err(|e| e.to_string())?,
+                                ))
+                            }) {
+                                Ok((sample, arc)) => json!({ "is_sample": sample, "arc": arc }),
+                                Err(e) => json!({ "error": e }),
+                            }
+                        }
                         "writercraft_generate_beats" => {
-                            let g = arguments.get("genre").and_then(|v| v.as_str()).unwrap_or("scifi");
-                            let t = arguments.get("title").and_then(|v| v.as_str()).unwrap_or("Untitled");
-                            let p = arguments.get("protagonist").and_then(|v| v.as_str()).unwrap_or("Protagonist");
+                            let g = arguments
+                                .get("genre")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("scifi");
+                            let t = arguments
+                                .get("title")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("Untitled");
+                            let p = arguments
+                                .get("protagonist")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("Protagonist");
                             let sheet = engine.generate_beats(g, t, p);
                             json!(sheet)
                         }
@@ -396,50 +465,79 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             ))
                         }
                         "writercraft_claim_audit" => {
-                            let fname = arguments.get("filename").and_then(|v| v.as_str()).unwrap_or("manuscript.md");
+                            let fname = arguments
+                                .get("filename")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("manuscript.md");
                             let text = arguments.get("text").and_then(|v| v.as_str()).unwrap_or("");
                             json!({ "claims": engine.audit_claims(fname, text) })
                         }
                         "writercraft_bibtex_parse" => {
-                            let bib = arguments.get("bib_content").and_then(|v| v.as_str()).unwrap_or("");
+                            let bib = arguments
+                                .get("bib_content")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("");
                             json!({ "entries": engine.parse_bibtex(bib) })
                         }
                         "writercraft_fleet_book_inspect" => {
-                            let target = arguments.get("slug_or_path").and_then(|v| v.as_str()).unwrap_or("");
+                            let target = arguments
+                                .get("slug_or_path")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("");
                             if target.is_empty() || target == "all" {
-                                json!({ "fleet_books": engine.scan_all_fleet_books(repos_dir) })
+                                match fleet_book::books_dir() {
+                                    Some(dir) => {
+                                        json!({ "fleet_books": engine.scan_all_fleet_books(&dir) })
+                                    }
+                                    None => {
+                                        json!({ "error": "no books found; set WRITERCRAFT_BOOKS" })
+                                    }
+                                }
                             } else {
-                                let p = if Path::new(target).exists() {
-                                    Path::new(target).to_path_buf()
-                                } else {
-                                    repos_dir.join(target)
-                                };
-                                match engine.inspect_fleet_book(&p) {
+                                match book_path(target).and_then(|p| engine.inspect_fleet_book(&p))
+                                {
                                     Ok(res) => json!(res),
                                     Err(e) => json!({ "error": e }),
                                 }
                             }
                         }
                         "writercraft_chapter_deep_analysis" => {
-                            let book_slug = arguments.get("book_slug").and_then(|v| v.as_str()).unwrap_or("on-metacraft");
-                            let chapter_file = arguments.get("chapter_file").and_then(|v| v.as_str()).unwrap_or("01-the-breach.md");
-                            let book_dir = repos_dir.join(book_slug);
-                            match engine.read_chapter_content(&book_dir, chapter_file) {
+                            let book_slug = arguments
+                                .get("book_slug")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("");
+                            let chapter_file = arguments
+                                .get("chapter_file")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("");
+                            match book_path(book_slug)
+                                .and_then(|dir| engine.read_chapter_content(&dir, chapter_file))
+                            {
                                 Ok(content) => {
-                                    let analysis = engine.analyze_chapter_deep(chapter_file, &content);
+                                    let analysis =
+                                        engine.analyze_chapter_deep(chapter_file, &content);
                                     json!(analysis)
                                 }
                                 Err(e) => json!({ "error": e }),
                             }
                         }
                         "writercraft_continuation_synthesize" => {
-                            let book_slug = arguments.get("book_slug").and_then(|v| v.as_str()).unwrap_or("on-metacraft");
-                            let chapter_file = arguments.get("chapter_file").and_then(|v| v.as_str()).unwrap_or("01-the-breach.md");
-                            let book_dir = repos_dir.join(book_slug);
-                            match engine.read_chapter_content(&book_dir, chapter_file) {
+                            let book_slug = arguments
+                                .get("book_slug")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("");
+                            let chapter_file = arguments
+                                .get("chapter_file")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("");
+                            match book_path(book_slug)
+                                .and_then(|dir| engine.read_chapter_content(&dir, chapter_file))
+                            {
                                 Ok(content) => {
-                                    let analysis = engine.analyze_chapter_deep(chapter_file, &content);
-                                    let scaffold = engine.synthesize_continuation(book_slug, &analysis, None);
+                                    let analysis =
+                                        engine.analyze_chapter_deep(chapter_file, &content);
+                                    let scaffold =
+                                        engine.synthesize_continuation(book_slug, &analysis, None);
                                     json!(scaffold)
                                 }
                                 Err(e) => json!({ "error": e }),
@@ -449,22 +547,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             json!({ "libraries": engine.discover_calibre_libraries() })
                         }
                         "writercraft_calibre_search" => {
-                            let query = arguments.get("query").and_then(|v| v.as_str()).unwrap_or("");
-                            let limit = arguments.get("limit").and_then(|v| v.as_u64()).unwrap_or(20) as usize;
-                            let lib_path_arg = arguments.get("library_path").and_then(|v| v.as_str());
+                            let query = arguments
+                                .get("query")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("");
+                            let limit = arguments
+                                .get("limit")
+                                .and_then(|v| v.as_u64())
+                                .unwrap_or(20) as usize;
+                            let lib_path_arg =
+                                arguments.get("library_path").and_then(|v| v.as_str());
 
                             let lib_path = match lib_path_arg {
                                 Some(lp) => Path::new(lp).to_path_buf(),
-                                None => {
-                                    let libs = engine.discover_calibre_libraries();
-                                    if let Some(first) = libs.first() {
-                                        Path::new(&first.path).to_path_buf()
-                                    } else {
-                                        Path::new("L:/Multimedia Files/Written Word/Calibre-Bibliothek").to_path_buf()
-                                    }
-                                }
+                                None => match engine.discover_calibre_libraries().first() {
+                                    Some(first) => PathBuf::from(&first.path),
+                                    None => PathBuf::new(),
+                                },
                             };
-
                             match engine.search_calibre(&lib_path, query, limit) {
                                 Ok(books) => json!({
                                     "library": lib_path.to_string_lossy(),
@@ -480,23 +580,45 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             json!(engine.audit_style_guide(text))
                         }
                         "writercraft_companion_draft" => {
-                            let req = writercraft_core::companion::ChapterDraftRequest {
-                                book_slug: arguments.get("book_slug").and_then(|v| v.as_str()).unwrap_or("on-metacraft").to_string(),
-                                preceding_chapter_file: "01-the-breach.md".to_string(),
-                                preceding_chapter_title: arguments.get("preceding_title").and_then(|v| v.as_str()).unwrap_or("Preceding Chapter").to_string(),
-                                ending_excerpt: arguments.get("ending_excerpt").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-                                writer_hints: arguments.get("hints").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-                                target_rung_or_thesis: arguments.get("thesis").and_then(|v| v.as_str()).unwrap_or("The Physical Firewall").to_string(),
-                                tone: arguments.get("tone").and_then(|v| v.as_str()).unwrap_or("Coldly Empirical").to_string(),
-                                target_word_count: 1200,
-                                enforce_zero_slop: true,
+                            let get = |key: &str| {
+                                arguments
+                                    .get(key)
+                                    .and_then(Value::as_str)
+                                    .unwrap_or("")
+                                    .to_string()
                             };
-                            json!(engine.companion_draft_chapter(&req))
+                            let ending_excerpt = get("ending_excerpt");
+                            json!(engine.plan_next_chapter(
+                                &writercraft_core::companion::ChapterDraftRequest {
+                                    book_title: get("book_title"),
+                                    preceding_chapter_title: get("preceding_title"),
+                                    writer_hints: get("hints"),
+                                    thesis: get("thesis"),
+                                    tone: get("tone"),
+                                    target_word_count: arguments
+                                        .get("target_words")
+                                        .and_then(Value::as_u64)
+                                        .unwrap_or(0)
+                                        as usize,
+                                    open_claims: engine
+                                        .audit_claims("excerpt", &ending_excerpt)
+                                        .into_iter()
+                                        .map(|c| c.claim_text)
+                                        .collect(),
+                                    ending_excerpt,
+                                }
+                            ))
                         }
                         "writercraft_companion_syndicate" => {
-                            let title = arguments.get("title").and_then(|v| v.as_str()).unwrap_or("Untitled");
+                            let title = arguments
+                                .get("title")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("Untitled");
                             let text = arguments.get("text").and_then(|v| v.as_str()).unwrap_or("");
-                            let out_dir_str = arguments.get("out_dir").and_then(|v| v.as_str()).unwrap_or("outbox");
+                            let out_dir_str = arguments
+                                .get("out_dir")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("outbox");
                             let out_path = Path::new(out_dir_str);
                             match engine.companion_syndicate(title, text, Some(out_path)) {
                                 Ok(res) => json!(res),
@@ -507,7 +629,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             json!({ "essays": engine.list_craft_essays() })
                         }
                         "writercraft_read_craft_essay" => {
-                            let slug = arguments.get("slug").and_then(|v| v.as_str()).unwrap_or("dialectic");
+                            let slug = arguments
+                                .get("slug")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("dialectic");
                             match engine.get_craft_essay(slug) {
                                 Some(essay) => json!({
                                     "slug": essay.slug,
@@ -523,67 +648,45 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             }
                         }
                         "writercraft_frankenstein_beats" => {
-                            let title = arguments.get("title").and_then(|v| v.as_str()).unwrap_or("The Sovereign Protocol");
-                            let protagonist = arguments.get("protagonist").and_then(|v| v.as_str()).unwrap_or("Dr. Elena Vance");
+                            let title = arguments
+                                .get("title")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("Untitled");
+                            let protagonist = arguments
+                                .get("protagonist")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("Protagonist");
                             json!(engine.generate_frankenstein_beats(title, protagonist))
                         }
                         "writercraft_epistemic_validate" => {
-                            let graph = engine.mock_epistemic_graph();
-                            let anomalies = engine.validate_epistemic_graph(&graph);
-                            let timeline = graph.build_timeline();
-                            json!({
-                                "facts": graph.facts,
-                                "timeline_beats": timeline,
-                                "anomalies_detected": anomalies.len(),
-                                "anomalies": anomalies
-                            })
+                            let given = arguments.get("graph");
+                            let graph = match given {
+                                Some(g) => EpistemicGraph::from_json(&g.to_string())
+                                    .map_err(|e| e.to_string()),
+                                None => Ok(engine.sample_epistemic_graph()),
+                            };
+                            match graph {
+                                Ok(graph) => json!({
+                                    "is_sample": given.is_none(),
+                                    "graph": graph,
+                                    "timeline_beats": graph.build_timeline(),
+                                    "anomalies": engine.validate_epistemic_graph(&graph)
+                                }),
+                                Err(e) => json!({ "error": e }),
+                            }
                         }
                         "writercraft_idiolect_audit" => {
                             let text = arguments.get("text").and_then(|v| v.as_str()).unwrap_or("");
-                            let pov = arguments.get("declared_pov").and_then(|v| v.as_str()).unwrap_or("Protagonist");
-                            let mut turns: Vec<(String, String)> = Vec::new();
-                            let mut cur_char: Option<String> = None;
-                            let mut cur_speech = String::new();
-
-                            for line in text.lines() {
-                                let trimmed = line.trim();
-                                if trimmed.is_empty() {
-                                    if let Some(ch) = cur_char.take() {
-                                        if !cur_speech.trim().is_empty() {
-                                            turns.push((ch, cur_speech.trim().to_string()));
-                                            cur_speech.clear();
-                                        }
-                                    }
-                                    continue;
-                                }
-                                if trimmed.chars().all(|c| c.is_uppercase() || c.is_whitespace() || c == '(' || c == ')' || c == '.') && !trimmed.starts_with("EXT.") && !trimmed.starts_with("INT.") {
-                                    if let Some(ch) = cur_char.take() {
-                                        if !cur_speech.trim().is_empty() {
-                                            turns.push((ch, cur_speech.trim().to_string()));
-                                            cur_speech.clear();
-                                        }
-                                    }
-                                    let clean = trimmed.split('(').next().unwrap_or(trimmed).trim().to_string();
-                                    cur_char = Some(clean);
-                                } else if cur_char.is_some() && !trimmed.starts_with('(') {
-                                    cur_speech.push(' ');
-                                    cur_speech.push_str(trimmed);
-                                }
-                            }
-                            if let Some(ch) = cur_char {
-                                if !cur_speech.trim().is_empty() {
-                                    turns.push((ch, cur_speech.trim().to_string()));
-                                }
-                            }
-
-                            let mut report = engine.audit_dialogue_turns(&turns);
-                            let other_chars: Vec<&str> = report.character_profiles.iter().map(|p| p.character.as_str()).collect();
-                            report.head_hopping_alerts = engine.scan_pov_head_hopping(text, pov, &other_chars);
-                            json!(report)
+                            let pov = arguments
+                                .get("declared_pov")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("Protagonist");
+                            json!(engine.audit_script_voices(text, pov))
                         }
-                        "writercraft_fleet_harmonize" => {
-                            json!(engine.harmonize_fleet_corpus(repos_dir))
-                        }
+                        "writercraft_fleet_harmonize" => match fleet_book::books_dir() {
+                            Some(dir) => json!(engine.harmonize_fleet_corpus(&dir)),
+                            None => json!({ "error": "no books found; set WRITERCRAFT_BOOKS" }),
+                        },
                         _ => json!({ "error": format!("Unknown tool: {}", tool_name) }),
                     };
 
@@ -594,7 +697,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             "content": [{
                                 "type": "text",
                                 "text": serde_json::to_string_pretty(&call_result).unwrap_or_default()
-                            }]
+                            }],
+                            "isError": call_result.get("error").is_some()
                         }
                     })
                 }

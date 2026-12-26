@@ -1,10 +1,42 @@
 use clap::{Parser, Subcommand};
 use std::fs;
 use std::path::{Path, PathBuf};
-use writercraft_core::WriterEngine;
+use writercraft_core::desk::{data_dir, Project};
+use writercraft_core::{fleet_book, manuscript, scholar::ScholarAuditor, WriterEngine};
+
+type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
+
+/// A book given as a folder, or as the name of a folder among the books.
+fn book_path(book: &str) -> Fallible<PathBuf> {
+    if Path::new(book).is_dir() {
+        return Ok(PathBuf::from(book));
+    }
+    let dir =
+        fleet_book::books_dir().ok_or("no books found; give a folder or set WRITERCRAFT_BOOKS")?;
+    let path = dir.join(book);
+    if path.is_dir() {
+        Ok(path)
+    } else {
+        Err(format!("no book {book:?} in {}", dir.display()).into())
+    }
+}
+
+/// An engine with the scene cards of a project, or with the two sample scenes.
+fn engine_for(project: Option<&Path>) -> Fallible<WriterEngine> {
+    let mut engine = WriterEngine::new();
+    match project {
+        Some(dir) => engine.set_scenes(Project::open(dir, &data_dir())?.meta.scenes),
+        None => eprintln!("no --project given: showing the built-in sample scenes"),
+    }
+    Ok(engine)
+}
 
 #[derive(Parser)]
-#[command(name = "writercraft-cli", about = "WriterCraft Multi-Persona Authoring, Calibre & Narrative CLI")]
+#[command(
+    name = "writercraft-cli",
+    version,
+    about = "Writing projects, revision and story tools on the command line"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
@@ -12,10 +44,37 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// List all scene cards in the active manuscript
-    Scenes,
-    /// Analyze narrative tension and emotional valence arc
-    Arc,
+    /// Read a text and list the places worth a second look, with line numbers
+    Revise {
+        /// Path to the Markdown or text file
+        path: PathBuf,
+        /// Emit the whole report as JSON
+        #[arg(long)]
+        json: bool,
+    },
+    /// Start a project: a folder with one empty chapter
+    New {
+        title: String,
+        #[arg(short, long, default_value = "")]
+        author: String,
+        /// Folder in which the project folder is made
+        #[arg(short, long, default_value = ".")]
+        parent: PathBuf,
+    },
+    /// List the chapters of a project with their word counts
+    Project { dir: PathBuf },
+    /// Write a project as one file; the ending decides the format (.html, .md, .typ)
+    Export { dir: PathBuf, out: PathBuf },
+    /// List the scene cards of a project
+    Scenes {
+        #[arg(short, long)]
+        project: Option<PathBuf>,
+    },
+    /// Mean mood and lowest point of the scene cards
+    Arc {
+        #[arg(short, long)]
+        project: Option<PathBuf>,
+    },
     /// Generate a structured beat sheet by genre (romance, thriller, scifi, etc.)
     Beats {
         #[arg(short, long, default_value = "romance")]
@@ -25,14 +84,14 @@ enum Commands {
         #[arg(short, long, default_value = "Protagonist")]
         protagonist: String,
     },
-    /// List the curated story mechanics and TV Tropes catalog
+    /// List the trope catalog
     Tropes,
     /// Parse a Fountain screenplay file (.fountain)
     Screenplay {
         /// Path to the .fountain file
         path: PathBuf,
     },
-    /// Audit a manuscript file for Flesch-Kincaid readability, AI tells, and [construction] claims
+    /// Readability scores, stock phrases and open [construction] claims of a file
     Audit {
         /// Path to the markdown file
         path: PathBuf,
@@ -42,19 +101,19 @@ enum Commands {
         /// Path to the .bib file
         path: PathBuf,
     },
-    /// Inspect one of the five fleet books (or all of them)
+    /// Word counts, readability and open claims of a book with a book.toml (or of all books)
     Book {
         /// Book slug or directory (e.g. on-metacraft, on-ai-takeover, or omit for all)
         slug_or_dir: Option<String>,
     },
-    /// Perform deep multi-dimensional analysis on a specific chapter
+    /// A closer look at one chapter of a book
     Deep {
         /// Book slug (e.g. on-metacraft)
         book: String,
         /// Chapter file name (e.g. 01-the-breach.md)
         chapter: String,
     },
-    /// Synthesize continuation beats and prompt for a fleet book chapter
+    /// What the next chapter has to pick up, and a prompt for a model
     Continue {
         /// Book slug (e.g. on-metacraft)
         book: String,
@@ -74,28 +133,28 @@ enum Commands {
         #[arg(short, long, default_value = "20")]
         limit: usize,
     },
-    /// Lint manuscript file against Claude-ese, loadbearing/tapestry tells, triads, and contrast frames
+    /// Grade a file for stock phrases, "not X, but Y", lists of three and hedges
     Lint {
         /// Path to the markdown file
         path: PathBuf,
     },
-    /// AI Writing Companion: Draft the next chapter given preceding context, constraints and hints
+    /// Plan the next chapter from your notes, and print a prompt for a model (calls no model)
     DraftNext {
         /// Book slug (e.g. on-metacraft)
         book: String,
         /// Preceding chapter file (e.g. 01-the-breach.md)
         chapter: String,
-        /// Writing hints and specific milestones to include
+        /// What should happen or be argued, one point per line
         #[arg(short, long)]
         hint: Option<String>,
-        /// Target thesis or autonomy ladder rung
+        /// What the chapter is about, in one sentence
         #[arg(short, long)]
         thesis: Option<String>,
-        /// Prose tone (e.g. "Coldly Empirical", "Hardboiled Dialectic")
-        #[arg(short, long, default_value = "Coldly Empirical")]
+        /// Tone, in your own words
+        #[arg(short = 'T', long, default_value = "")]
         tone: String,
     },
-    /// Generate companion Blogpost & Hacker News notes staged to local outbox (never sent unasked)
+    /// Draft a blog post and a Hacker News text from a chapter into a local folder; sends nothing
     Syndicate {
         /// Path to the source markdown chapter
         path: PathBuf,
@@ -103,16 +162,22 @@ enum Commands {
         #[arg(short, long, default_value = "outbox")]
         out_dir: PathBuf,
     },
-    /// List all available Craft Delectations and literary essays
+    /// List the essays
     Essays,
-    /// Read a specific Craft Delectation essay by slug (dialectic, canon, tropes, publishing)
+    /// Print an essay: dialectic, canon, frontier, tropes or publishing
     Essay {
         /// Essay slug
         slug: String,
     },
-    /// Validate epistemic flow, facts, secrets, and detect plot holes
-    Epistemic,
-    /// Profile character idiolect distinctiveness, cadence, and head-hopping in a screenplay or text file
+    /// Check who knows what when: finds people who act on facts they have not learned
+    Epistemic {
+        /// JSON file with "facts" and "scenes"; without it the sample is checked
+        path: Option<PathBuf>,
+        /// Print the sample file to start from
+        #[arg(long)]
+        sample: bool,
+    },
+    /// Compare how the characters of a Fountain script speak, and find slips of point of view
     Idiolect {
         /// Path to the script or text file
         path: PathBuf,
@@ -120,7 +185,7 @@ enum Commands {
         #[arg(short, long, default_value = "Protagonist")]
         pov: String,
     },
-    /// Audit cross-book terminology and autonomy ladders across the 5 fleet books
+    /// Across all books: autonomy levels, terms with two spellings, open claims
     FleetHarmonize,
     /// Most frequent words in one or more files (unicode-aware, apostrophes kept)
     Freq {
@@ -144,24 +209,80 @@ enum Commands {
     },
 }
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let cli = Cli::parse();
+fn print<T: serde::Serialize>(value: &T) -> Fallible<()> {
+    println!("{}", serde_json::to_string_pretty(value)?);
+    Ok(())
+}
+
+fn main() {
+    if let Err(e) = run(Cli::parse()) {
+        eprintln!("error: {e}");
+        std::process::exit(1);
+    }
+}
+
+fn run(cli: Cli) -> Fallible<()> {
     let mut engine = WriterEngine::new();
-    let repos_dir = if Path::new("on-metacraft").exists() {
-        Path::new(".")
-    } else {
-        Path::new("..")
-    };
 
     match cli.command {
-        Commands::Scenes => {
-            println!("{}", serde_json::to_string_pretty(&engine.active_scenes)?);
+        Commands::Revise { path, json } => {
+            let report = engine.revise(&fs::read_to_string(&path)?);
+            if json {
+                return print(&report);
+            }
+            for f in &report.findings {
+                let shown: String = f.text.chars().take(70).collect();
+                println!("{}: {}: {shown} | {}", f.line, f.kind.label(), f.note);
+            }
+            println!(
+                "-- {} words, {} sentences of {:.1} words on average, {} findings",
+                report.words,
+                report.sentences,
+                report.mean_sentence,
+                report.findings.len()
+            );
         }
-        Commands::Arc => {
-            let arc = engine.analyze_narrative_arc()?;
-            println!("{}", serde_json::to_string_pretty(&arc)?);
+        Commands::New {
+            title,
+            author,
+            parent,
+        } => {
+            let project = Project::create(&parent, &title, &author, &data_dir())?;
+            println!("{}", project.dir.display());
         }
-        Commands::Beats { genre, title, protagonist } => {
+        Commands::Project { dir } => {
+            let project = Project::open(&dir, &data_dir())?;
+            let mut total = 0;
+            for name in &project.chapters {
+                let words = engine.revise(&project.read(name)?.text).words;
+                total += words;
+                println!("{words:>8}  {name}");
+            }
+            println!("{total:>8}  {}", project.meta.title);
+        }
+        Commands::Export { dir, out } => {
+            let project = Project::open(&dir, &data_dir())?;
+            let (meta, text) = (&project.meta, project.manuscript()?);
+            let written = match out.extension().and_then(|e| e.to_str()) {
+                Some("html") => manuscript::to_html(&meta.title, &meta.author, &text),
+                Some("typ") => {
+                    ScholarAuditor::export_to_typst(&meta.title, &[&meta.author], "", &text)
+                }
+                Some("md") => text,
+                _ => return Err("the output file must end in .html, .md or .typ".into()),
+            };
+            fs::write(&out, written)?;
+            println!("{}", out.display());
+        }
+        Commands::Scenes { project } => print(&engine_for(project.as_deref())?.active_scenes)?,
+        Commands::Arc { project } => {
+            print(&engine_for(project.as_deref())?.analyze_narrative_arc()?)?;
+        }
+        Commands::Beats {
+            genre,
+            title,
+            protagonist,
+        } => {
             let sheet = engine.generate_beats(&genre, &title, &protagonist);
             println!("{}", serde_json::to_string_pretty(&sheet)?);
         }
@@ -176,7 +297,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         Commands::Audit { path } => {
             let content = fs::read_to_string(&path)?;
-            let fname = path.file_name().and_then(|n| n.to_str()).unwrap_or("document.md");
+            let fname = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("document.md");
             let read_audit = engine.audit_readability(&content);
             let claims = engine.audit_claims(fname, &content);
 
@@ -192,51 +316,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let entries = engine.parse_bibtex(&content);
             println!("{}", serde_json::to_string_pretty(&entries)?);
         }
-        Commands::Book { slug_or_dir } => {
-            match slug_or_dir {
-                Some(target) => {
-                    let p = if Path::new(&target).exists() {
-                        PathBuf::from(target)
-                    } else {
-                        repos_dir.join(&target)
-                    };
-                    match engine.inspect_fleet_book(&p) {
-                        Ok(res) => println!("{}", serde_json::to_string_pretty(&res)?),
-                        Err(e) => eprintln!("Error inspecting fleet book: {}", e),
-                    }
-                }
-                None => {
-                    let books = engine.scan_all_fleet_books(repos_dir);
-                    println!("{}", serde_json::to_string_pretty(&books)?);
-                }
+        Commands::Book { slug_or_dir } => match slug_or_dir {
+            Some(book) => print(&engine.inspect_fleet_book(&book_path(&book)?)?)?,
+            None => {
+                let dir = fleet_book::books_dir().ok_or("no books found; set WRITERCRAFT_BOOKS")?;
+                print(&engine.scan_all_fleet_books(&dir))?;
             }
-        }
+        },
         Commands::Deep { book, chapter } => {
-            let book_dir = repos_dir.join(&book);
-            match engine.read_chapter_content(&book_dir, &chapter) {
-                Ok(content) => {
-                    let analysis = engine.analyze_chapter_deep(&chapter, &content);
-                    println!("{}", serde_json::to_string_pretty(&analysis)?);
-                }
-                Err(e) => eprintln!("Error: {}", e),
-            }
+            let text = engine.read_chapter_content(&book_path(&book)?, &chapter)?;
+            print(&engine.analyze_chapter_deep(&chapter, &text))?;
         }
         Commands::Continue { book, chapter } => {
-            let book_dir = repos_dir.join(&book);
-            match engine.read_chapter_content(&book_dir, &chapter) {
-                Ok(content) => {
-                    let analysis = engine.analyze_chapter_deep(&chapter, &content);
-                    let scaffold = engine.synthesize_continuation(&book, &analysis, None);
-                    println!("{}", serde_json::to_string_pretty(&scaffold)?);
-                }
-                Err(e) => eprintln!("Error: {}", e),
-            }
+            let dir = book_path(&book)?;
+            let text = engine.read_chapter_content(&dir, &chapter)?;
+            let analysis = engine.analyze_chapter_deep(&chapter, &text);
+            let files = engine.inspect_fleet_book(&dir)?.manifest.chapter_files;
+            let next = files.iter().skip_while(|f| **f != chapter).nth(1);
+            print(&engine.synthesize_continuation(&book, &analysis, next.map(String::as_str)))?;
         }
         Commands::CalibreLibs => {
             let libs = engine.discover_calibre_libraries();
             println!("{}", serde_json::to_string_pretty(&libs)?);
         }
-        Commands::CalibreSearch { query, library, limit } => {
+        Commands::CalibreSearch {
+            query,
+            library,
+            limit,
+        } => {
             let lib_path = match library {
                 Some(p) => p,
                 None => {
@@ -244,13 +351,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     if let Some(first) = libs.first() {
                         PathBuf::from(&first.path)
                     } else {
-                        PathBuf::from("L:/Multimedia Files/Written Word/Calibre-Bibliothek")
+                        return Err("no Calibre library found; give one with --library".into());
                     }
                 }
             };
             match engine.search_calibre(&lib_path, &query, limit) {
                 Ok(books) => println!("{}", serde_json::to_string_pretty(&books)?),
-                Err(e) => eprintln!("Calibre search error: {}", e),
+                Err(e) => return Err(e.into()),
             }
         }
         Commands::Lint { path } => {
@@ -258,112 +365,83 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let audit = engine.audit_style_guide(&content);
             println!("{}", serde_json::to_string_pretty(&audit)?);
         }
-        Commands::DraftNext { book, chapter, hint, thesis, tone } => {
-            let book_dir = repos_dir.join(&book);
-            match engine.read_chapter_content(&book_dir, &chapter) {
-                Ok(content) => {
-                    let analysis = engine.analyze_chapter_deep(&chapter, &content);
-                    let req = writercraft_core::companion::ChapterDraftRequest {
-                        book_slug: book,
-                        preceding_chapter_file: chapter,
-                        preceding_chapter_title: analysis.title,
-                        ending_excerpt: analysis.closing_excerpt,
-                        writer_hints: hint.unwrap_or_else(|| "Confront automated software speed with physical firewall constraints".into()),
-                        target_rung_or_thesis: thesis.unwrap_or_else(|| "The Physical Hardware Firewall".into()),
-                        tone,
-                        target_word_count: 1200,
-                        enforce_zero_slop: true,
-                    };
-                    let drafted = engine.companion_draft_chapter(&req);
-                    println!("{}", serde_json::to_string_pretty(&drafted)?);
-                }
-                Err(e) => eprintln!("Error reading chapter: {}", e),
-            }
+        Commands::DraftNext {
+            book,
+            chapter,
+            hint,
+            thesis,
+            tone,
+        } => {
+            let dir = book_path(&book)?;
+            let text = engine.read_chapter_content(&dir, &chapter)?;
+            let analysis = engine.analyze_chapter_deep(&chapter, &text);
+            let plan =
+                engine.plan_next_chapter(&writercraft_core::companion::ChapterDraftRequest {
+                    book_title: engine.inspect_fleet_book(&dir)?.manifest.title,
+                    preceding_chapter_title: analysis.title,
+                    ending_excerpt: analysis.closing_excerpt,
+                    writer_hints: hint.unwrap_or_default(),
+                    thesis: thesis.unwrap_or_default(),
+                    tone,
+                    target_word_count: 0,
+                    open_claims: analysis.claims.into_iter().map(|c| c.claim_text).collect(),
+                });
+            print(&plan)?;
         }
         Commands::Syndicate { path, out_dir } => {
             let content = fs::read_to_string(&path)?;
-            let title = path.file_stem().and_then(|s| s.to_str()).unwrap_or("Chapter");
+            let title = path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("Chapter");
             match engine.companion_syndicate(title, &content, Some(&out_dir)) {
                 Ok(syn) => println!("{}", serde_json::to_string_pretty(&syn)?),
-                Err(e) => eprintln!("Error staging syndication drafts: {}", e),
+                Err(e) => return Err(e.into()),
             }
         }
         Commands::Essays => {
             let list = engine.list_craft_essays();
             println!("{}", serde_json::to_string_pretty(&list)?);
         }
-        Commands::Essay { slug } => {
-            match engine.get_craft_essay(&slug) {
-                Some(essay) => {
-                    println!("\n=== {} ===", essay.title);
-                    println!("{}\n", essay.subtitle);
-                    println!("Category: {} | Reading Time: ~{} min | Words: {}\n", essay.category, essay.reading_time_mins, essay.word_count);
-                    println!("--------------------------------------------------");
-                    println!("{}", essay.content_markdown);
-                }
-                None => {
-                    eprintln!("Unknown essay slug '{}'. Available: dialectic, canon, tropes, publishing", slug);
-                    std::process::exit(1);
-                }
+        Commands::Essay { slug } => match engine.get_craft_essay(&slug) {
+            Some(essay) => {
+                println!("\n=== {} ===", essay.title);
+                println!("{}\n", essay.subtitle);
+                println!(
+                    "Category: {} | Reading Time: ~{} min | Words: {}\n",
+                    essay.category, essay.reading_time_mins, essay.word_count
+                );
+                println!("--------------------------------------------------");
+                println!("{}", essay.content_markdown);
             }
-        }
-        Commands::Epistemic => {
-            let graph = engine.mock_epistemic_graph();
-            let anomalies = engine.validate_epistemic_graph(&graph);
-            let timeline = graph.build_timeline();
-            let payload = serde_json::json!({
+            None => {
+                eprintln!("Unknown essay slug '{}'. Available: dialectic, canon, frontier, tropes, publishing", slug);
+                std::process::exit(1);
+            }
+        },
+        Commands::Epistemic { path, sample } => {
+            if sample {
+                return print(&engine.sample_epistemic_graph());
+            }
+            let graph = match &path {
+                Some(p) => writercraft_core::epistemic_matrix::EpistemicGraph::from_json(
+                    &fs::read_to_string(p)?,
+                )?,
+                None => engine.sample_epistemic_graph(),
+            };
+            print(&serde_json::json!({
+                "is_sample": path.is_none(),
                 "facts": graph.facts,
-                "timeline_beats": timeline,
-                "anomalies_detected": anomalies.len(),
-                "anomalies": anomalies,
-            });
-            println!("{}", serde_json::to_string_pretty(&payload)?);
+                "timeline_beats": graph.build_timeline(),
+                "anomalies": engine.validate_epistemic_graph(&graph),
+            }))?;
         }
         Commands::Idiolect { path, pov } => {
-            let content = fs::read_to_string(&path)?;
-            let mut turns: Vec<(String, String)> = Vec::new();
-            let mut cur_char: Option<String> = None;
-            let mut cur_speech = String::new();
-
-            for line in content.lines() {
-                let trimmed = line.trim();
-                if trimmed.is_empty() {
-                    if let Some(ch) = cur_char.take() {
-                        if !cur_speech.trim().is_empty() {
-                            turns.push((ch, cur_speech.trim().to_string()));
-                            cur_speech.clear();
-                        }
-                    }
-                    continue;
-                }
-                if trimmed.chars().all(|c| c.is_uppercase() || c.is_whitespace() || c == '(' || c == ')' || c == '.') && !trimmed.starts_with("EXT.") && !trimmed.starts_with("INT.") {
-                    if let Some(ch) = cur_char.take() {
-                        if !cur_speech.trim().is_empty() {
-                            turns.push((ch, cur_speech.trim().to_string()));
-                            cur_speech.clear();
-                        }
-                    }
-                    let clean = trimmed.split('(').next().unwrap_or(trimmed).trim().to_string();
-                    cur_char = Some(clean);
-                } else if cur_char.is_some() && !trimmed.starts_with('(') {
-                    cur_speech.push(' ');
-                    cur_speech.push_str(trimmed);
-                }
-            }
-            if let Some(ch) = cur_char {
-                if !cur_speech.trim().is_empty() {
-                    turns.push((ch, cur_speech.trim().to_string()));
-                }
-            }
-
-            let mut report = engine.audit_dialogue_turns(&turns);
-            let other_chars: Vec<&str> = report.character_profiles.iter().map(|p| p.character.as_str()).collect();
-            report.head_hopping_alerts = engine.scan_pov_head_hopping(&content, &pov, &other_chars);
-            println!("{}", serde_json::to_string_pretty(&report)?);
+            print(&engine.audit_script_voices(&fs::read_to_string(&path)?, &pov))?;
         }
         Commands::FleetHarmonize => {
-            let report = engine.harmonize_fleet_corpus(repos_dir);
-            println!("{}", serde_json::to_string_pretty(&report)?);
+            let dir = fleet_book::books_dir().ok_or("no books found; set WRITERCRAFT_BOOKS")?;
+            print(&engine.harmonize_fleet_corpus(&dir))?;
         }
         Commands::Freq {
             files,
