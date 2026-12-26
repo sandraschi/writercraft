@@ -1,22 +1,25 @@
 //! WriterCraft Core Engine
 //!
-//! Provides corkboard scene graph management, narrative tension curve analysis,
-//! Fountain screenplay parsing, academic BibTeX / claim auditing, readability scoring,
-//! Calibre library connector, deep chapter analysis, and fleet continuation scaffolding.
+//! Projects and saving (`desk`), the revision pass (`revision`), style and readability,
+//! scene cards, Fountain scripts, BibTeX and open claims, Calibre search, and the essays.
 
 pub mod calibre;
 pub mod companion;
 pub mod continuation;
 pub mod delectation;
+pub mod desk;
 pub mod epistemic_matrix;
 pub mod fleet_book;
 pub mod fleet_harmonizer;
 pub mod fountain;
 pub mod i18n;
 pub mod idiolect;
+pub mod manuscript;
 pub mod readability;
+pub mod revision;
 pub mod scholar;
 pub mod style_guide;
+pub mod text;
 pub mod wordfreq;
 
 use serde::{Deserialize, Serialize};
@@ -137,12 +140,24 @@ impl WriterEngine {
         wordfreq::analyze(text, top, ignore_case, stops)
     }
 
-    pub fn companion_draft_chapter(&self, req: &companion::ChapterDraftRequest) -> companion::ChapterDraftResponse {
-        companion::CompanionEngine::draft_next_chapter(req)
+    pub fn revise(&self, text: &str) -> revision::RevisionReport {
+        revision::revise(text)
     }
 
-    pub fn companion_syndicate(&self, source_title: &str, source_text: &str, out_dir: Option<&Path>) -> Result<companion::SyndicationDrafts, String> {
-        companion::CompanionEngine::generate_syndication(source_title, source_text, out_dir)
+    pub fn plan_next_chapter(
+        &self,
+        req: &companion::ChapterDraftRequest,
+    ) -> companion::ChapterPlan {
+        companion::plan_next_chapter(req)
+    }
+
+    pub fn companion_syndicate(
+        &self,
+        source_title: &str,
+        source_text: &str,
+        out_dir: Option<&Path>,
+    ) -> Result<companion::SyndicationDrafts, String> {
+        companion::stage_posts(source_title, source_text, out_dir)
     }
 
     pub fn parse_bibtex(&self, bib_content: &str) -> Vec<scholar::BibEntry> {
@@ -153,7 +168,10 @@ impl WriterEngine {
         scholar::ScholarAuditor::extract_claims(file_name, text)
     }
 
-    pub fn inspect_fleet_book(&self, book_dir: &Path) -> Result<fleet_book::FleetBookInspection, String> {
+    pub fn inspect_fleet_book(
+        &self,
+        book_dir: &Path,
+    ) -> Result<fleet_book::FleetBookInspection, String> {
         fleet_book::FleetBookAuditor::inspect_book(book_dir)
     }
 
@@ -162,28 +180,19 @@ impl WriterEngine {
     }
 
     pub fn read_chapter_content(&self, book_dir: &Path, file_name: &str) -> Result<String, String> {
-        let direct_path = book_dir.join("chapters").join(file_name);
-        if direct_path.exists() {
-            return fs::read_to_string(&direct_path)
-                .map_err(|e| format!("Failed to read {}: {}", direct_path.display(), e));
+        // The name can come from an agent, so it must not lead out of the book.
+        if file_name.contains(['/', '\\', ':']) || !file_name.ends_with(".md") {
+            return Err(format!("not a chapter file name: {file_name:?}"));
         }
-
-        let fallback_parent = Path::new("..").join(book_dir).join("chapters").join(file_name);
-        if fallback_parent.exists() {
-            return fs::read_to_string(&fallback_parent)
-                .map_err(|e| format!("Failed to read {}: {}", fallback_parent.display(), e));
-        }
-
-        let fallback_curr = Path::new(".").join(book_dir).join("chapters").join(file_name);
-        if fallback_curr.exists() {
-            return fs::read_to_string(&fallback_curr)
-                .map_err(|e| format!("Failed to read {}: {}", fallback_curr.display(), e));
-        }
-
-        Err(format!("Chapter file '{}' not found in {}", file_name, book_dir.display()))
+        let path = book_dir.join("chapters").join(file_name);
+        fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
     }
 
-    pub fn analyze_chapter_deep(&self, file_name: &str, content: &str) -> continuation::ChapterDeepAnalysis {
+    pub fn analyze_chapter_deep(
+        &self,
+        file_name: &str,
+        content: &str,
+    ) -> continuation::ChapterDeepAnalysis {
         continuation::ContinuationEngine::analyze_chapter(file_name, content)
     }
 
@@ -193,7 +202,11 @@ impl WriterEngine {
         current_chapter: &continuation::ChapterDeepAnalysis,
         next_file_name: Option<&str>,
     ) -> continuation::ContinuationScaffold {
-        continuation::ContinuationEngine::synthesize_continuation(book_slug, current_chapter, next_file_name)
+        continuation::ContinuationEngine::synthesize_continuation(
+            book_slug,
+            current_chapter,
+            next_file_name,
+        )
     }
 
     // Calibre Connector functions
@@ -201,11 +214,20 @@ impl WriterEngine {
         calibre::CalibreConnector::discover_libraries()
     }
 
-    pub fn search_calibre(&self, library_dir: &Path, query: &str, limit: usize) -> Result<Vec<calibre::CalibreBook>, String> {
+    pub fn search_calibre(
+        &self,
+        library_dir: &Path,
+        query: &str,
+        limit: usize,
+    ) -> Result<Vec<calibre::CalibreBook>, String> {
         calibre::CalibreConnector::search_books(library_dir, query, limit)
     }
 
-    pub fn get_calibre_book(&self, library_dir: &Path, book_id: i64) -> Result<Option<calibre::CalibreBook>, String> {
+    pub fn get_calibre_book(
+        &self,
+        library_dir: &Path,
+        book_id: i64,
+    ) -> Result<Option<calibre::CalibreBook>, String> {
         calibre::CalibreConnector::get_book(library_dir, book_id)
     }
 
@@ -223,8 +245,8 @@ impl WriterEngine {
     }
 
     // Epistemic Knowledge Matrix
-    pub fn mock_epistemic_graph(&self) -> epistemic_matrix::EpistemicGraph {
-        epistemic_matrix::EpistemicGraph::mock_scifi_mystery()
+    pub fn sample_epistemic_graph(&self) -> epistemic_matrix::EpistemicGraph {
+        epistemic_matrix::EpistemicGraph::sample()
     }
 
     pub fn validate_epistemic_graph(
@@ -235,8 +257,19 @@ impl WriterEngine {
     }
 
     // Character Idiolect & Voice Profiler
-    pub fn audit_dialogue_turns(&self, turns: &[(String, String)]) -> idiolect::IdiolectAuditReport {
+    pub fn audit_dialogue_turns(
+        &self,
+        turns: &[(String, String)],
+    ) -> idiolect::IdiolectAuditReport {
         idiolect::IdiolectAnalyzer::audit_dialogue_turns(turns)
+    }
+
+    pub fn audit_script_voices(
+        &self,
+        text: &str,
+        declared_pov: &str,
+    ) -> idiolect::IdiolectAuditReport {
+        idiolect::IdiolectAnalyzer::audit_script(text, declared_pov)
     }
 
     pub fn scan_pov_head_hopping(
@@ -249,7 +282,16 @@ impl WriterEngine {
     }
 
     // Fleet Cross-Book Harmonization
-    pub fn harmonize_fleet_corpus(&self, repos_dir: &Path) -> fleet_harmonizer::FleetHarmonizationReport {
+    pub fn harmonize_fleet_corpus(
+        &self,
+        repos_dir: &Path,
+    ) -> fleet_harmonizer::FleetHarmonizationReport {
         fleet_harmonizer::FleetHarmonizer::audit_fleet_corpus(repos_dir)
+    }
+}
+
+impl Default for WriterEngine {
+    fn default() -> Self {
+        Self::new()
     }
 }

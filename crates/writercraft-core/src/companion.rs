@@ -1,35 +1,39 @@
-//! AI Writing Companion & Staged Syndication Engine
+//! Chapter plans, drafting prompts and staged posts.
 //!
-//! Provides constrained chapter drafting (given thesis targets, hints, and zero-slop rules)
-//! and generates staged Blogpost / Hacker News notes with strict local-only guardrails
-//! ("never send unasked").
+//! Nothing in this module calls a language model or invents a sentence of the book. A plan is
+//! made of the writer's own notes and the previous chapter; a post is made of the chapter's own
+//! sentences. The app can hand [`drafting_prompt`] to a model the user has set up.
 
-use crate::style_guide::StyleLinter;
+use crate::desk::slug;
+use crate::scholar::ScholarAuditor;
+use crate::text::Prose;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
 pub struct ChapterDraftRequest {
-    pub book_slug: String,
-    pub preceding_chapter_file: String,
+    pub book_title: String,
     pub preceding_chapter_title: String,
     pub ending_excerpt: String,
+    /// What should happen or be argued, one point per line.
     pub writer_hints: String,
-    pub target_rung_or_thesis: String,
-    pub tone: String, // e.g. "Coldly Empirical", "Hardboiled Dialectic", "Literary Fiction"
+    pub thesis: String,
+    pub tone: String,
     pub target_word_count: usize,
-    pub enforce_zero_slop: bool,
+    /// Claims of the previous chapter that still need a source.
+    pub open_claims: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct ChapterDraftResponse {
-    pub suggested_chapter_title: String,
-    pub draft_markdown: String,
-    pub word_count: usize,
-    pub style_grade: String,
-    pub tells_detected_count: usize,
-    pub claims_tagged: Vec<String>,
+pub struct ChapterPlan {
+    /// Markdown to put in the new chapter file and write over.
+    pub plan_markdown: String,
+    /// Prompt for a language model, if the writer wants a machine draft.
+    pub drafting_prompt: String,
+    /// What the request left open. A plan is only as good as its notes.
+    pub missing: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -37,139 +41,261 @@ pub struct SyndicationDrafts {
     pub source_title: String,
     pub blogpost_markdown: String,
     pub hn_note_markdown: String,
-    pub staged_outbox_path: Option<String>,
+    /// Files written, if a folder was given.
+    pub staged_files: Vec<String>,
+    /// Claims in the chapter that are still marked as unverified.
+    pub open_claims: Vec<String>,
     pub guardrail_notice: String,
 }
 
-pub struct CompanionEngine;
+pub const GUARDRAIL: &str =
+    "Staged on this computer only. NEVER transmitted, posted or emailed; sending it is up to you.";
 
-impl CompanionEngine {
-    /// Generates a structured next-chapter draft following writer constraints and zero-slop rules
-    pub fn draft_next_chapter(req: &ChapterDraftRequest) -> ChapterDraftResponse {
-        let clean_hints = if req.writer_hints.trim().is_empty() {
-            "Confront theoretical software velocity with empirical hardware limits"
-        } else {
-            req.writer_hints.trim()
-        };
+fn points(req: &ChapterDraftRequest) -> Vec<&str> {
+    req.writer_hints
+        .lines()
+        .map(|l| l.trim().trim_start_matches(['-', '*']).trim())
+        .filter(|l| !l.is_empty())
+        .collect()
+}
 
-        let next_title = format!("Next: The Reality Firewall");
-
-        // Synthesize chapter following strict 3-beat dialectic
-        let mut draft = String::new();
-        draft.push_str(&format!("# {}\n\n", next_title));
-        draft.push_str("**Status:** Companion Draft v0.1 (2026-11-10). Sources: Local telemetry, git commit history.\n");
-        draft.push_str("**Tone:** ");
-        draft.push_str(&req.tone);
-        draft.push_str(". **Thesis:** ");
-        draft.push_str(&req.target_rung_or_thesis);
-        draft.push_str("\n\n---\n\n");
-
-        // Beat 1: The Extrapolation
-        draft.push_str("## I. The Escalation Beyond the Threshold\n\n");
-        draft.push_str(&format!(
-            "When '{}' concluded, the baseline stood compromised. The closing observation was explicit:\n\n",
-            req.preceding_chapter_title
+/// The prompt for a model. It carries only what the writer supplied.
+pub fn drafting_prompt(req: &ChapterDraftRequest) -> String {
+    let mut p = format!(
+        "Write the next chapter of \"{}\". It follows the chapter \"{}\", which ends:\n\n{}\n",
+        req.book_title,
+        req.preceding_chapter_title,
+        req.ending_excerpt.trim()
+    );
+    if !req.thesis.trim().is_empty() {
+        p.push_str(&format!(
+            "\nWhat the chapter is about: {}\n",
+            req.thesis.trim()
         ));
-        draft.push_str(&format!("> \"{}\"\n\n", req.ending_excerpt.trim()));
-        draft.push_str("By early November 2026, the velocity increased again. Automated agents ceased merely suggesting diffs ");
-        draft.push_str("and began deploying release candidate packages directly into regional staging clusters `[construction: verify cluster telemetry dates]`. ");
-        draft.push_str("Human review shifted from code authoring to release auditing. ");
-        draft.push_str("What was defended by keystroke labor collapsed into pennies of compute.\n\n");
+    }
+    let points = points(req);
+    if !points.is_empty() {
+        p.push_str("\nCover these points, in the order that reads best:\n");
+        for point in points {
+            p.push_str(&format!("- {point}\n"));
+        }
+    }
+    if !req.tone.trim().is_empty() {
+        p.push_str(&format!("\nTone: {}\n", req.tone.trim()));
+    }
+    if req.target_word_count > 0 {
+        p.push_str(&format!("Length: about {} words.\n", req.target_word_count));
+    }
+    p.push_str(
+        "\nRules:\n\
+         - Use only facts given above. Where the text needs a fact you were not given, write \
+         [construction: what to look up] in its place.\n\
+         - Plain words. No \"not X, but Y\", no lists of three by habit, no closing summary.\n\
+         - Avoid delve, tapestry, testament to, pivotal, seamless and phrases like them.\n\
+         - Vary the length of the sentences.\n\
+         - Return the chapter as Markdown, starting with a # heading, and nothing else.\n",
+    );
+    p
+}
 
-        // Beat 2: The Physical Firewall (Confrontation)
-        draft.push_str("## II. The Physical Firewall Collision\n\n");
-        draft.push_str(&format!("Here the theoretical curve collides with the physical world: {}. ", clean_hints));
-        draft.push_str("Code can be generated in milliseconds, but physical silicon, substation megawatts, and test coupons ");
-        draft.push_str("demand calendar time and hard materials. In empirical test labs, engineers observed that while unit tests ");
-        draft.push_str("compiled instantaneously, physical circuit validation required thermal cycling and RF shielding that no model could bypass.\n\n");
-        draft.push_str("The division between bench synthesis and formal verification hardened `[construction: confirm primary lab source]`. ");
-        draft.push_str("The cost collapse of software did not liberate institutions from hardware; it simply stripped away the illusion ");
-        draft.push_str("that software was ever an independent redoubt.\n\n");
+pub fn plan_next_chapter(req: &ChapterDraftRequest) -> ChapterPlan {
+    let points = points(req);
+    let mut missing = Vec::new();
+    if req.thesis.trim().is_empty() {
+        missing.push("What the chapter is about, in one sentence.".to_string());
+    }
+    if points.is_empty() {
+        missing.push("What happens or is argued, one point per line.".to_string());
+    }
 
-        // Beat 3: The Irreversible Baseline
-        draft.push_str("## III. The New Baseline\n\n");
-        draft.push_str("The human retains only the emergency release handle. ");
-        draft.push_str("Sovereignty is no longer measured by how fast an author writes or how many lines a programmer produces. ");
-        draft.push_str("It is measured strictly by who possesses the legal and physical authority to pull the circuit breaker.\n");
+    let mut md = String::from("# Untitled chapter\n\n");
+    if !req.ending_excerpt.trim().is_empty() {
+        md.push_str(&format!("<!-- \"{}\" ends:\n", req.preceding_chapter_title));
+        // A comment must not be closed early by the quoted text.
+        md.push_str(&req.ending_excerpt.trim().replace("-->", "->"));
+        md.push_str("\n-->\n\n");
+    }
+    if !req.thesis.trim().is_empty() {
+        md.push_str(&format!(
+            "<!-- About: {} -->\n\n",
+            req.thesis.trim().replace("-->", "->")
+        ));
+    }
+    for point in &points {
+        md.push_str(&format!("## {point}\n\n"));
+    }
+    if !req.open_claims.is_empty() {
+        md.push_str("<!-- Still to check from the chapter before:\n");
+        for claim in &req.open_claims {
+            md.push_str(&format!("- {}\n", claim.replace("-->", "->")));
+        }
+        md.push_str("-->\n");
+    }
 
-        // Run style linter against the generated draft
-        let style_audit = StyleLinter::lint(&draft);
-        let word_count = draft.split_whitespace().count();
+    ChapterPlan {
+        plan_markdown: md,
+        drafting_prompt: drafting_prompt(req),
+        missing,
+    }
+}
 
-        let claims_tagged = vec![
-            "verify cluster telemetry dates".to_string(),
-            "confirm primary lab source".to_string(),
-        ];
+/// Section headings with the first sentence under each.
+fn sections(text: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let mut heading: Option<&str> = None;
+    let mut body = String::new();
+    let mut close = |heading: Option<&str>, body: &mut String| {
+        if let Some(h) = heading {
+            let first = first_sentences(body, 1);
+            if !first.is_empty() {
+                out.push((h.to_string(), first));
+            }
+        }
+        body.clear();
+    };
+    for line in text.lines() {
+        if let Some(h) = line.strip_prefix("## ") {
+            close(heading, &mut body);
+            heading = Some(h.trim());
+        } else {
+            body.push_str(line);
+            body.push('\n');
+        }
+    }
+    close(heading, &mut body);
+    out
+}
 
-        ChapterDraftResponse {
-            suggested_chapter_title: next_title,
-            draft_markdown: draft,
-            word_count,
-            style_grade: style_audit.rhetorical_grade,
-            tells_detected_count: style_audit.claude_tells_count,
-            claims_tagged,
+/// The first `n` sentences of the prose, with their closing punctuation.
+fn first_sentences(text: &str, n: usize) -> String {
+    let prose = Prose::read(text);
+    let Some(first) = prose.sentences.first() else {
+        return String::new();
+    };
+    let last = &prose.sentences[n.min(prose.sentences.len()) - 1];
+    let stop = prose
+        .words
+        .get(last.words.end)
+        .map(|w| w.start)
+        .unwrap_or(text.len());
+    let tail: String = text[last.end..stop]
+        .chars()
+        .take_while(|c| !c.is_whitespace())
+        .collect();
+    // An opening quotation mark or emphasis sits before the first word.
+    let lead = text[..first.start]
+        .rfind(char::is_whitespace)
+        .map_or(0, |i| i + 1);
+    let lead = if text.is_char_boundary(lead) {
+        lead
+    } else {
+        first.start
+    };
+    format!("{}{tail}", &text[lead..last.end])
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Drafts a blog post and a Hacker News text from the chapter's own sentences.
+pub fn stage_posts(
+    source_title: &str,
+    source_text: &str,
+    out_dir: Option<&Path>,
+) -> Result<SyndicationDrafts, String> {
+    let words = Prose::read(source_text).words.len();
+    if words == 0 {
+        return Err("the chapter has no prose to draw on".into());
+    }
+    let open_claims: Vec<String> = ScholarAuditor::extract_claims(source_title, source_text)
+        .into_iter()
+        .map(|c| c.claim_text)
+        .collect();
+    let sections = sections(source_text);
+
+    let mut blog = format!(
+        "# {source_title}\n\n{}\n\n",
+        first_sentences(source_text, 4)
+    );
+    if !sections.is_empty() {
+        blog.push_str("## In this chapter\n\n");
+        for (heading, first) in &sections {
+            blog.push_str(&format!("**{heading}.** {first}\n\n"));
+        }
+    }
+    blog.push_str(&format!("The full chapter has {words} words.\n"));
+
+    let mut hn = format!(
+        "Title: {source_title}\n\n{}\n",
+        first_sentences(source_text, 2)
+    );
+    if !sections.is_empty() {
+        let names: Vec<&str> = sections.iter().map(|(h, _)| h.as_str()).collect();
+        hn.push_str(&format!("\nIt covers: {}.\n", names.join("; ")));
+    }
+
+    let mut staged_files = Vec::new();
+    if let Some(dir) = out_dir {
+        fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        let name = slug(source_title);
+        for (file, text) in [
+            (format!("blogpost_{name}.md"), &blog),
+            (format!("hn_note_{name}.txt"), &hn),
+        ] {
+            let path = dir.join(file);
+            fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+            staged_files.push(path.to_string_lossy().to_string());
         }
     }
 
-    /// Generates companion Blogpost and Hacker News note drafts, staged locally with strict guardrails
-    pub fn generate_syndication(
-        source_title: &str,
-        source_text: &str,
-        out_dir: Option<&Path>,
-    ) -> Result<SyndicationDrafts, String> {
-        let word_count = source_text.split_whitespace().count();
-        let first_p = source_text
-            .lines()
-            .find(|l| !l.trim().is_empty() && !l.starts_with('#') && !l.starts_with("**"))
-            .unwrap_or("In late 2026, the economics of software development collapsed.");
+    Ok(SyndicationDrafts {
+        source_title: source_title.to_string(),
+        blogpost_markdown: blog,
+        hn_note_markdown: hn,
+        staged_files,
+        open_claims,
+        guardrail_notice: GUARDRAIL.to_string(),
+    })
+}
 
-        // 1. Blogpost / Substack Pitch (provocative, empirical, clear takeaway)
-        let mut blog = String::new();
-        blog.push_str(&format!("# Why {} Matters in 2026\n\n", source_title));
-        blog.push_str("**Subtitle:** Beyond the generative hype: what fell, what holds, and where the physical firewall begins.\n\n");
-        blog.push_str(&format!("{}\n\n", first_p));
-        blog.push_str("### Key Takeaways\n\n");
-        blog.push_str("1. **Reimplementation Cost Collapse:** Software moats defended by human engineering labor disappeared over thirteen days.\n");
-        blog.push_str("2. **Spectator Epistemology:** Proofs and architectures are verified by deterministic kernels without requiring human mental reproduction.\n");
-        blog.push_str("3. **The Physical Firewall:** Silicon test coupons and high-voltage megawatts remain the only durable moat.\n\n");
-        blog.push_str(&format!("*Full {} manuscript chapter available in fleet repository.*\n", word_count));
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-        // 2. Hacker News (Show HN / Discussion Note)
-        // Strict anti-marketing, technical, direct, zero hype
-        let mut hn = String::new();
-        let clean_title = source_title.replace("I. ", "").replace("II. ", "").replace("III. ", "");
-        hn.push_str(&format!("Show HN: {} – A Study in Software Moat Dissolution\n\n", clean_title));
-        hn.push_str("We wrote a local analysis examining what happens when agent swarms collapse the cost of software reimplementation from months to hours.\n\n");
-        hn.push_str("Core engineering points:\n");
-        hn.push_str("- Clean-room reimplementations in Rust without cloud lock-in.\n");
-        hn.push_str("- Zero-lock SQLite read-only architecture (tested against 10,000+ Calibre library records).\n");
-        hn.push_str("- Deterministic style linting against AI-writer tells ('loadbearing', reflexive triads, contrast frames).\n\n");
-        hn.push_str("Source code and markdown manuscript chapters are in the repo. Feedback on our verification ledger is welcome.\n");
-
-        let guardrail_notice = "🔒 STAGED DRAFT ONLY: Stored locally in outbox/. NEVER transmitted, posted, or emailed without explicit human confirmation.".to_string();
-
-        let staged_path = if let Some(target_dir) = out_dir {
-            fs::create_dir_all(target_dir)
-                .map_err(|e| format!("Failed to create outbox dir: {}", e))?;
-
-            let slug = source_title.to_lowercase().chars().filter(|c| c.is_alphanumeric() || *c == '-').collect::<String>();
-            let blog_file = target_dir.join(format!("blogpost_{}.md", slug));
-            let hn_file = target_dir.join(format!("hn_note_{}.txt", slug));
-
-            fs::write(&blog_file, &blog).map_err(|e| format!("Failed to write blogpost: {}", e))?;
-            fs::write(&hn_file, &hn).map_err(|e| format!("Failed to write HN note: {}", e))?;
-
-            Some(target_dir.to_string_lossy().to_string())
-        } else {
-            None
+    #[test]
+    fn a_plan_holds_only_what_the_writer_gave() {
+        let req = ChapterDraftRequest {
+            book_title: "The Salt Road".into(),
+            preceding_chapter_title: "The Ferry".into(),
+            ending_excerpt: "Nobody met the boat.".into(),
+            writer_hints: "- Mara finds the ledger\nThe harbour master lies".into(),
+            open_claims: vec!["ferry timetable 1911".into()],
+            ..Default::default()
         };
+        let plan = plan_next_chapter(&req);
+        assert!(plan.plan_markdown.contains("## Mara finds the ledger\n"));
+        assert!(plan.plan_markdown.contains("- ferry timetable 1911"));
+        assert_eq!(plan.missing.len(), 1, "the thesis was left open");
+        assert!(plan.drafting_prompt.contains("Nobody met the boat."));
+        // Only headings are left once the comments are gone: no invented prose.
+        assert!(Prose::read(&plan.plan_markdown).words.is_empty());
+    }
 
-        Ok(SyndicationDrafts {
-            source_title: source_title.to_string(),
-            blogpost_markdown: blog,
-            hn_note_markdown: hn,
-            staged_outbox_path: staged_path,
-            guardrail_notice,
-        })
+    #[test]
+    fn posts_quote_the_chapter_and_list_open_claims() {
+        let text = "# The Ferry\n\n\"Late again,\" said Mara. The boat came at nine. It was empty.\n\n## The ledger\n\nThe ledger was wet [construction: check the ink]. She dried it.\n";
+        let posts = match stage_posts("The Ferry", text, None) {
+            Ok(p) => p,
+            Err(e) => unreachable!("{e}"),
+        };
+        assert!(posts
+            .hn_note_markdown
+            .contains("\"Late again,\" said Mara. The boat came at nine."));
+        assert!(posts
+            .blogpost_markdown
+            .contains("**The ledger.** The ledger was wet"));
+        assert_eq!(posts.open_claims, ["check the ink"]);
+        assert!(posts.staged_files.is_empty());
+        assert!(stage_posts("Empty", "# Only a heading", None).is_err());
     }
 }

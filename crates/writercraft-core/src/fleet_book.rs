@@ -1,20 +1,18 @@
-//! Fleet Book Integration for WriterCraft
-//!
-//! Inspects and connects the five "On..." book repositories:
-//! (on-ai-takeover, on-hyperwar, on-hyperart, on-metacraft, on-hypermind)
-//! by reading `book.toml`, chapter manifests, word targets, and [construction] claim ledgers.
+//! Books kept as a folder with a `book.toml` and a `chapters` folder: title, chapter order,
+//! word counts, readability and open `[construction]` claims. Read only.
 
 use crate::readability::ReadabilityAuditor;
 use crate::scholar::ScholarAuditor;
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct FleetBookManifest {
     pub slug: String,
     pub title: String,
     pub subtitle: Option<String>,
+    /// Empty when `book.toml` names no author.
     pub author: String,
     pub port: Option<u16>,
     pub theme: Option<String>,
@@ -38,171 +36,152 @@ pub struct FleetBookInspection {
     pub total_claims: usize,
     pub total_chapters: usize,
     pub chapters: Vec<ChapterSummary>,
+    /// Chapters that `book.toml` lists and the folder does not have.
+    pub missing_chapters: Vec<String>,
+}
+
+/// The folder that holds the books: `WRITERCRAFT_BOOKS`, or the nearest folder above the
+/// working directory or the program that has a book directly inside it.
+pub fn books_dir() -> Option<PathBuf> {
+    if let Some(dir) = std::env::var_os("WRITERCRAFT_BOOKS") {
+        return Some(PathBuf::from(dir));
+    }
+    let has_book = |dir: &Path| {
+        fs::read_dir(dir).is_ok_and(|mut entries| {
+            entries.any(|e| e.is_ok_and(|e| e.path().join("book.toml").is_file()))
+        })
+    };
+    [std::env::current_dir().ok(), std::env::current_exe().ok()]
+        .into_iter()
+        .flatten()
+        .find_map(|start| {
+            start
+                .ancestors()
+                .find(|d| has_book(d))
+                .map(Path::to_path_buf)
+        })
 }
 
 pub struct FleetBookAuditor;
 
 impl FleetBookAuditor {
-    /// Inspects a book directory containing a `book.toml`
+    pub fn read_manifest(dir: &Path) -> Result<FleetBookManifest, String> {
+        let path = dir.join("book.toml");
+        let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(Self::parse_book_toml(&text))
+    }
+
     pub fn inspect_book(dir: &Path) -> Result<FleetBookInspection, String> {
-        let toml_path = dir.join("book.toml");
-        if !toml_path.exists() {
-            return Err(format!("No book.toml found in {}", dir.display()));
+        let manifest = Self::read_manifest(dir)?;
+        let mut chapters = Vec::new();
+        let mut missing_chapters = Vec::new();
+        for file in &manifest.chapter_files {
+            let Ok(content) = fs::read_to_string(dir.join("chapters").join(file)) else {
+                missing_chapters.push(file.clone());
+                continue;
+            };
+            let read = ReadabilityAuditor::audit(&content);
+            chapters.push(ChapterSummary {
+                file_name: file.clone(),
+                word_count: read.total_words,
+                claims_count: ScholarAuditor::extract_claims(file, &content).len(),
+                flesch_reading_ease: read.flesch_reading_ease,
+                flesch_kincaid_grade: read.flesch_kincaid_grade,
+            });
         }
-
-        let toml_content = fs::read_to_string(&toml_path)
-            .map_err(|e| format!("Failed to read {}: {}", toml_path.display(), e))?;
-
-        let manifest = Self::parse_book_toml(&toml_content)?;
-
-        let chapters_dir = dir.join("chapters");
-        let mut chapter_summaries = Vec::new();
-        let mut total_words = 0;
-        let mut total_claims = 0;
-
-        for ch_file in &manifest.chapter_files {
-            let ch_path = chapters_dir.join(ch_file);
-            if ch_path.exists() {
-                if let Ok(content) = fs::read_to_string(&ch_path) {
-                    let words = content.split_whitespace().count();
-                    let claims = ScholarAuditor::extract_claims(ch_file, &content);
-                    let read_audit = ReadabilityAuditor::audit(&content);
-
-                    total_words += words;
-                    total_claims += claims.len();
-
-                    chapter_summaries.push(ChapterSummary {
-                        file_name: ch_file.clone(),
-                        word_count: words,
-                        claims_count: claims.len(),
-                        flesch_reading_ease: read_audit.flesch_reading_ease,
-                        flesch_kincaid_grade: read_audit.flesch_kincaid_grade,
-                    });
-                }
-            }
-        }
-
         Ok(FleetBookInspection {
             manifest,
             book_dir: dir.to_string_lossy().to_string(),
-            total_words,
-            total_claims,
-            total_chapters: chapter_summaries.len(),
-            chapters: chapter_summaries,
+            total_words: chapters.iter().map(|c| c.word_count).sum(),
+            total_claims: chapters.iter().map(|c| c.claims_count).sum(),
+            total_chapters: chapters.len(),
+            chapters,
+            missing_chapters,
         })
     }
 
-    /// Finds all fleet books relative to a base repos directory, with fallback to current directory
+    /// Every folder directly under `repos_dir` that holds a `book.toml` and `chapters`.
     pub fn scan_fleet_books(repos_dir: &Path) -> Vec<FleetBookInspection> {
-        let candidates = [
-            "on-ai-takeover",
-            "on-hyperwar",
-            "on-hyperart",
-            "on-metacraft",
-            "on-hypermind",
-        ];
-
-        let mut check_dirs = vec![repos_dir.to_path_buf()];
-        if repos_dir != Path::new(".") {
-            check_dirs.push(Path::new(".").to_path_buf());
-        }
-        if repos_dir != Path::new("..") {
-            check_dirs.push(Path::new("..").to_path_buf());
-        }
-        if repos_dir != Path::new("../..") {
-            check_dirs.push(Path::new("../..").to_path_buf());
-        }
-        if repos_dir != Path::new("../../..") {
-            check_dirs.push(Path::new("../../..").to_path_buf());
-        }
-
-        for base in check_dirs {
-            let mut found = Vec::new();
-            for slug in candidates {
-                let book_path = base.join(slug);
-                if book_path.is_dir() {
-                    if let Ok(inspection) = Self::inspect_book(&book_path) {
-                        found.push(inspection);
-                    }
-                }
-            }
-            if !found.is_empty() {
-                return found;
-            }
-        }
-        Vec::new()
+        let Ok(entries) = fs::read_dir(repos_dir) else {
+            return Vec::new();
+        };
+        let mut dirs: Vec<_> = entries
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.join("book.toml").is_file() && p.join("chapters").is_dir())
+            .collect();
+        dirs.sort();
+        dirs.iter()
+            .filter_map(|d| Self::inspect_book(d).ok())
+            .collect()
     }
 
-    fn parse_book_toml(content: &str) -> Result<FleetBookManifest, String> {
-        let mut slug = String::new();
-        let mut title = String::new();
-        let mut subtitle = None;
-        let mut author = "Sandra Schipal".to_string();
-        let mut port = None;
-        let mut theme = None;
-        let mut chapter_files = Vec::new();
-
-        let mut in_book_sec = false;
-        let mut in_chapters_sec = false;
-        let mut in_order_array = false;
-
+    /// Reads the few keys WriterCraft needs. `order` may span lines or stand on one.
+    fn parse_book_toml(content: &str) -> FleetBookManifest {
+        let mut m = FleetBookManifest::default();
+        let mut section = String::new();
+        let mut in_order = false;
         for line in content.lines() {
-            let trimmed = line.trim();
-            if trimmed.starts_with('#') || trimmed.is_empty() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
                 continue;
             }
-
-            if trimmed.starts_with('[') {
-                in_book_sec = trimmed == "[book]";
-                in_chapters_sec = trimmed == "[chapters]";
-                in_order_array = false;
+            if !in_order && line.starts_with('[') {
+                section = line.trim_matches(['[', ']']).trim().to_string();
                 continue;
             }
-
-            if in_book_sec {
-                if let Some(eq) = trimmed.find('=') {
-                    let key = trimmed[..eq].trim();
-                    let val = trimmed[eq + 1..].trim().trim_matches('"');
-                    match key {
-                        "slug" => slug = val.to_string(),
-                        "title" => title = val.to_string(),
-                        "subtitle" => subtitle = Some(val.to_string()),
-                        "author" => author = val.to_string(),
-                        "theme" => theme = Some(val.to_string()),
-                        "port" => port = val.parse::<u16>().ok(),
-                        _ => {}
-                    }
-                }
-            } else if in_chapters_sec {
-                if trimmed.starts_with("order = [") || trimmed == "order = [" {
-                    in_order_array = true;
+            let mut list = line;
+            if !in_order {
+                let Some((key, value)) = line.split_once('=') else {
                     continue;
-                }
-                if in_order_array {
-                    if trimmed.starts_with(']') {
-                        in_order_array = false;
-                        continue;
+                };
+                let value = value.trim();
+                let text = value.trim_matches('"').to_string();
+                match (section.as_str(), key.trim()) {
+                    ("book", "slug") => m.slug = text,
+                    ("book", "title") => m.title = text,
+                    ("book", "subtitle") => m.subtitle = Some(text),
+                    ("book", "author") => m.author = text,
+                    ("book", "theme") => m.theme = Some(text),
+                    ("book", "port") => m.port = text.parse().ok(),
+                    ("chapters", "order") => {
+                        in_order = true;
+                        list = value;
                     }
-                    let clean = trimmed.trim_matches(|c| c == ',' || c == '"' || c == ' ');
-                    if !clean.is_empty() && clean.ends_with(".md") {
-                        chapter_files.push(clean.to_string());
-                    }
+                    _ => {}
                 }
             }
+            if in_order {
+                // Every second piece between quotation marks is a file name.
+                m.chapter_files.extend(
+                    list.split('"')
+                        .skip(1)
+                        .step_by(2)
+                        .filter(|f| f.ends_with(".md"))
+                        .map(str::to_string),
+                );
+                in_order = !list.contains(']');
+            }
         }
-
-        if title.is_empty() {
-            title = slug.clone();
+        if m.title.is_empty() {
+            m.title = m.slug.clone();
         }
+        m
+    }
+}
 
-        Ok(FleetBookManifest {
-            slug,
-            title,
-            subtitle,
-            author,
-            port,
-            theme,
-            chapter_files,
-        })
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn order_may_be_on_one_line_or_many() {
+        let one = "[book]\ntitle = \"T\"\n[chapters]\norder = [\"a.md\", \"b.md\"]\n[style]\nx = \"c.md\"\n";
+        let many = "[book]\ntitle = \"T\"\n[chapters]\ndir = \"chapters\"\norder = [\n  \"a.md\",\n  # \"old.md\",\n  \"b.md\", # note\n]\n";
+        for text in [one, many] {
+            let m = FleetBookAuditor::parse_book_toml(text);
+            assert_eq!(m.chapter_files, ["a.md", "b.md"]);
+            assert_eq!(m.author, "", "no author is guessed");
+        }
     }
 }

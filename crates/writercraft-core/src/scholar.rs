@@ -138,34 +138,96 @@ impl ScholarAuditor {
         markdown_body: &str,
     ) -> String {
         let mut out = String::new();
-        out.push_str(&format!("#set document(title: \"{title}\")\n"));
+        let quoted = title.replace('\\', "\\\\").replace('"', "\\\"");
+        out.push_str(&format!("#set document(title: \"{quoted}\")\n"));
         out.push_str("#set page(paper: \"a4\", numbering: \"1\")\n");
         out.push_str("#set text(font: \"Libertinus Serif\", size: 10pt)\n\n");
-        out.push_str(&format!("= {title}\n\n"));
+        out.push_str(&format!("= {}\n\n", typst_inline(title)));
 
         let authors_joined = authors.join(", ");
-        out.push_str(&format!("*Authors:* {authors_joined}\n\n"));
+        out.push_str(&format!("*Authors:* {}\n\n", typst_inline(&authors_joined)));
 
         if !abstract_text.is_empty() {
             out.push_str("== Abstract\n\n");
-            out.push_str(abstract_text);
+            out.push_str(&typst_inline(abstract_text));
             out.push_str("\n\n");
         }
 
-        out.push_str("== Introduction & Main Text\n\n");
+        let mut in_code = false;
         for line in markdown_body.lines() {
-            if line.starts_with("# ") {
-                out.push_str(&format!("= {}\n\n", &line[2..]));
-            } else if line.starts_with("## ") {
-                out.push_str(&format!("== {}\n\n", &line[3..]));
-            } else if line.starts_with("### ") {
-                out.push_str(&format!("=== {}\n\n", &line[4..]));
-            } else {
+            let hashes = line.chars().take_while(|c| *c == '#').count();
+            if line.starts_with("```") {
+                in_code = !in_code;
                 out.push_str(line);
-                out.push('\n');
+            } else if in_code {
+                out.push_str(line);
+            } else if (1..=6).contains(&hashes) && line[hashes..].starts_with(' ') {
+                out.push_str(&"=".repeat(hashes));
+                out.push_str(&typst_inline(&line[hashes..]));
+            } else if matches!(line.trim(), "---" | "***" | "* * *") {
+                out.push_str("#align(center)[\\#]");
+            } else {
+                out.push_str(&typst_inline(line));
             }
+            out.push('\n');
         }
 
         out
+    }
+}
+
+/// Markdown emphasis to Typst emphasis, and an escape for every character Typst would act on.
+fn typst_inline(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 8);
+    let mut rest = s;
+    let mut in_code = false;
+    // "- item" and "* item" both become a Typst list.
+    let indent = s.len() - s.trim_start().len();
+    if s[indent..].starts_with("* ") {
+        out.push_str(&s[..indent]);
+        out.push('-');
+        rest = &s[indent + 1..];
+    }
+    while let Some(c) = rest.chars().next() {
+        let spaced = rest[c.len_utf8()..].starts_with(' ') && out.ends_with(' ');
+        match c {
+            '`' => {
+                in_code = !in_code;
+                out.push(c);
+            }
+            _ if in_code => out.push(c),
+            '*' if spaced => out.push_str("\\*"),
+            '*' if rest.starts_with("**") => {
+                out.push('*');
+                rest = &rest[1..];
+            }
+            '*' => out.push('_'),
+            '#' | '$' | '@' | '<' | '\\' => {
+                out.push('\\');
+                out.push(c);
+            }
+            _ => out.push(c),
+        }
+        rest = &rest[c.len_utf8()..];
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn typst_export_escapes_what_typst_would_run() {
+        let t = ScholarAuditor::export_to_typst(
+            "The \"Cost\"",
+            &["A. B."],
+            "",
+            "## Part\n\nIt cost $5, **really** *so*. See #3 at 2 * 3.\n\n```\nlet #x = 1;\n```\n",
+        );
+        assert!(t.contains("title: \"The \\\"Cost\\\"\""));
+        assert!(t.contains("== Part"));
+        assert!(t.contains("It cost \\$5, *really* _so_. See \\#3 at 2 \\* 3."));
+        assert!(t.contains("let #x = 1;"), "code is left alone");
     }
 }
