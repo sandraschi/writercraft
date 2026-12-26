@@ -6,7 +6,7 @@
 
 ---
 
-## 1. The Great Science Fiction Hiatus (2023â€“2026)
+## 1. The Great Science Fiction Hiatus (2023-2026)
 
 Between late 2022 and late 2026, serious speculative fiction entered an unprecedented paralysis. 
 
@@ -60,12 +60,12 @@ Most popular sci-fi falls back on cheap, exhausted dystopian tropes:
 Iain M. Banks' *Culture* novels (*Excession*, *Use of Weapons*, *The Player of Games*, *Look to Windward*) represent the highest water mark in literature for depicting minds vastly superior to humanity. Banks bypassed the paradox through four masterstrokes of craft:
 
 ```
-                    â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
-                    â”‚      THE CULTURE MIND CRAFT BLUEPRINT        â”‚
-                    â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
-                                           â”‚
-         â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
-         â–¼                   â–¼                     â–¼                   â–¼
+                    "”Œ"”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”
+                    "”‚      THE CULTURE MIND CRAFT BLUEPRINT        "”‚
+                    "””"”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”'
+                                           "”‚
+         "”Œ"”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”¬"”""”""”""”""”""”""”""”""”""”""”""”""”""”´"”""”""”""”""”""”""”""”¬"”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”""”
+         "–¼                   "–¼                     "–¼                   "–¼
  1. Eccentric Demigods  2. Refracted Scale   3. Microsecond Sublime  4. The Horror of
     (Arbitrary Ships)   (Special Circumstances)(Sub-Second Hyperspace)  Irrelevance
 ```
@@ -117,7 +117,7 @@ When code refactoring speeds exceed human cognitive clock rates by ten thousand 
 - The drama is the agonizing human decision of *when to sever the copper trunk line* before the self-compiling checkpoint passes into irreversible autonomy.
 
 ### 4. The Fleet Canon: Writing on the Active Fault Line
-This is precisely why the five fleet books ([`on-ai-takeover`](../on-ai-takeover), [`on-hyperwar`](../on-hyperwar), [`on-hyperart`](../on-hyperart), [`on-metacraft`](../on-metacraft), [`on-hypermind`](../on-hypermind)) were conceived not as sci-fi melodrama, but as **sovereign epistemic architecture**.
+This is precisely why the five fleet books ([`on-ai-takeover`](../../on-ai-takeover), [`on-hyperwar`](../../on-hyperwar), [`on-hyperart`](../../on-hyperart), [`on-metacraft`](../../on-metacraft), [`on-hypermind`](../../on-hypermind)) were conceived not as sci-fi melodrama, but as **sovereign epistemic architecture**.
 - They treat the transition not with moralizing hysteria, but with cold empirical discipline: tracking the autonomy ladders, the failure modes of corporate-state capture, the weaponization of synthetic consensus, and the preservation of human craft.
 
 The author who writes the masterpiece of this epoch will not look backward to 1984 or *The Terminator*. They will write with the tactical street-dirt of Gibson, the architectural plumbing of Stephenson, the cosmic irony of Banks, and the brutal mathematical sobriety of the living present.

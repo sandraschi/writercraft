@@ -14,13 +14,13 @@ Publishing an AI-assisted or human-sovereign book requires matching the format a
 flowchart TD
     MS["Manuscript Draft<br/>(Markdown / BookKit / Typst)"] --> Choice{"Publishing Strategy"}
     
-    Choice -->|Digital Exclusivity & Churn| KDP["Amazon KDP Select / Kindle Unlimited<br/>â€¢ Paid per KENP page read ($0.0042/pg)<br/>â€¢ Mandatory AI disclosure<br/>â€¢ Rapid-release algorithmic dependency"]
+    Choice -->|Digital Exclusivity & Churn| KDP["Amazon KDP Select / Kindle Unlimited<br/>""¢ Paid per KENP page read ($0.0042/pg)<br/>""¢ Mandatory AI disclosure<br/>""¢ Rapid-release algorithmic dependency"]
     
-    Choice -->|Wide Distribution & Print| WIDE["Wide Aggregators (IngramSpark / D2D)<br/>â€¢ Barnes & Noble, Apple Books, Kobo, Libraries<br/>â€¢ Strict print-on-demand quality control<br/>â€¢ Human ISBN registration"]
+    Choice -->|Wide Distribution & Print| WIDE["Wide Aggregators (IngramSpark / D2D)<br/>""¢ Barnes & Noble, Apple Books, Kobo, Libraries<br/>""¢ Strict print-on-demand quality control<br/>""¢ Human ISBN registration"]
     
-    Choice -->|Serialized & Community| SER["Subscription Serial Platforms<br/>â€¢ Ream (Romance/Fantasy Patreon)<br/>â€¢ Royal Road (LitRPG/Progression Fantasy)<br/>â€¢ Substack / Ghost (Non-fiction monographs)"]
+    Choice -->|Serialized & Community| SER["Subscription Serial Platforms<br/>""¢ Ream (Romance/Fantasy Patreon)<br/>""¢ Royal Road (LitRPG/Progression Fantasy)<br/>""¢ Substack / Ghost (Non-fiction monographs)"]
     
-    Choice -->|Technical & Academic| ACAD["Continuous & Academic Preprints<br/>â€¢ Leanpub (In-progress agile monographs)<br/>â€¢ arXiv / bioRxiv / Zenodo (DOI & Open Access)<br/>â€¢ University Presses (MIT Press, Cambridge Core)"]
+    Choice -->|Technical & Academic| ACAD["Continuous & Academic Preprints<br/>""¢ Leanpub (In-progress agile monographs)<br/>""¢ arXiv / bioRxiv / Zenodo (DOI & Open Access)<br/>""¢ University Presses (MIT Press, Cambridge Core)"]
 ```
 
 ---
@@ -53,7 +53,7 @@ flowchart TD
   - Excellent for character-driven fiction with high reader loyalty; zero platform exclusivity penalties.
 - **Royal Road / Webnovel:**
   - The dominant launchpad for **LitRPG, Progression Fantasy, and Isekai**.
-  - Authors post 3â€“5 chapters per week for free to climb the "Rising Stars" rankings, funnel readers to Patreon for advance chapters, and later bundle 80,000-word arcs into Amazon Kindle Unlimited books.
+  - Authors post 3-5 chapters per week for free to climb the "Rising Stars" rankings, funnel readers to Patreon for advance chapters, and later bundle 80,000-word arcs into Amazon Kindle Unlimited books.
   - **Community Rule**: Highly vigilant readers. If a writer dumps raw unedited AI prose, the community downvotes and flags the story within hours. Transparent human authoring is heavily rewarded.
 - **Substack & Ghost:**
   - The premier venue for non-fiction, investigative essays, and epistemic philosophy (such as the *On...* book series).
@@ -81,19 +81,19 @@ While celebrated in some tech circles as an efficiency breakthrough, in serious 
 ```
                THE RAPID-RELEASE CHURN TRAP
                
-  [High LLM Output] â”€â”€> [300+ Books Published]
-         â”‚                          â”‚
-         â–¼                          â–¼
-  [30-Day Cliff]     â”€â”€> [Revenue Tied to Endless Uploads]
-         â”‚                          â”‚
-         â–¼                          â–¼
-  [Toxic Backlash]   â”€â”€> [Zero Backlist Longevity (Decays like Milk)]
+  [High LLM Output] "”""”"> [300+ Books Published]
+         "”‚                          "”‚
+         "–¼                          "–¼
+  [30-Day Cliff]     "”""”"> [Revenue Tied to Endless Uploads]
+         "”‚                          "”‚
+         "–¼                          "–¼
+  [Toxic Backlash]   "”""”"> [Zero Backlist Longevity (Decays like Milk)]
 ```
 
 ### Why the 300-Book Strategy is an Anti-Pattern:
 
 #### 1. The Algorithmic Hamster Wheel (The 30-Day Cliff)
-Amazonâ€™s recommendation engine gives new releases an algorithmic visibility boost for roughly 30 days. To sustain that income without organic word-of-mouth, an author **must release a new title every 1â€“2 days**. 
+Amazon""'s recommendation engine gives new releases an algorithmic visibility boost for roughly 30 days. To sustain that income without organic word-of-mouth, an author **must release a new title every 1-2 days**. 
 - The author does not own an enduring catalog; they own an **accelerating treadmill**. 
 - The moment generation stops, visibility plunges and revenues evaporate.
 
@@ -118,7 +118,7 @@ WriterCraft rejects the rapid-release churn mill. Instead, it implements **Sover
 
 | Metric | The Churn Factory (Coral Hart Model) | Sovereign Craftsmanship (WriterCraft / Fleet) |
 |---|---|---|
-| **Volume Target** | 300+ titles / year | 1â€“3 definitive monographs / year |
+| **Volume Target** | 300+ titles / year | 1-3 definitive monographs / year |
 | **Author Role** | Prompt operator & formatting QA clerk | Sovereign editor, taste judge, epistemic architect |
 | **Model Usage** | Generating bulk prose filler | Research assistant, tension analyzer, linter, dialectic antagonist |
 | **Prose Quality** | High AI-tell density (loadbearing, delve, tapestry) | Zero-slop enforcement via deterministic `StyleLinter` |

@@ -1,0 +1,6 @@
+[app]
+name = "writercraft"
+crate_ui = "writercraft-app"
+locales_offered = ["en"]
+key_model = "english"
+coverage_floor = 80

@@ -84,7 +84,7 @@ Welcome to the **Unified Narrative Particle Collider**, where four great literar
 - A 52-year-old professor of comparative syntax named Arthur. His wife left him for an architect who drinks green juice. He is eight years late delivering a monograph on *Epistemic Negation in 14th-Century Moravian Hymnals*. In the climax, he watches socks spin in a laundromat and realizes life is an unwashed linen.
 
 ### `The Heavy-Handed Dead Animal Metaphor`
-- In Chapter 2, Arthur finds a dead seagull on the dock. The author spends four paragraphs describing the dull glaze of its eye reflecting the industrial harbor cranes, in case the reader was too stupid to realize *the bird is Arthurâ€™s dying spirit*.
+- In Chapter 2, Arthur finds a dead seagull on the dock. The author spends four paragraphs describing the dull glaze of its eye reflecting the industrial harbor cranes, in case the reader was too stupid to realize *the bird is Arthur""'s dying spirit*.
 
 ---
 
@@ -94,33 +94,33 @@ Welcome to the **Unified Narrative Particle Collider**, where four great literar
 
 ```
 ACT I: THE RETIRED CHOPPER & THE ANCIENT GLYPH
-â€¢ Scene 1: Former Black-Ops Marine Jack Vance chops titanium firewood in flannel on an icy moon.
+""¢ Scene 1: Former Black-Ops Marine Jack Vance chops titanium firewood in flannel on an icy moon.
   A dead space-seagull rots on the landing pad. The sky is the color of bruised turnip.
-â€¢ Scene 2: A matte-black orbital Tahoe lands. Director Thorne: "The Orion Bratva hacked the deflector.
+""¢ Scene 2: A matte-black orbital Tahoe lands. Director Thorne: "The Orion Bratva hacked the deflector.
   Your ex-fiancÃ©e, Dr. Elena Vance (comparative syntax scholar), is your technical liaison."
-â€¢ Scene 3: Jack racks his pump-action plasma rifle three times: "I'm forty-eight hours from my pension."
+""¢ Scene 3: Jack racks his pump-action plasma rifle three times: "I'm forty-eight hours from my pension."
 
 ACT II: FORCED PROXIMITY & HOLLYWOOD HACKING
-â€¢ Scene 4: Under fire from sixty cyber-ninjas who shoot drywall without hitting anything.
+""¢ Scene 4: Under fire from sixty cyber-ninjas who shoot drywall without hitting anything.
   Jack and Elena dive into THE ONLY ONE CRYO-POD ON THE SHIP.
-â€¢ Scene 5: Elena: "Don't flatter yourself, Vance. Stay on your side of the sub-zero thermal gel."
+""¢ Scene 5: Elena: "Don't flatter yourself, Vance. Stay on your side of the sub-zero thermal gel."
   Jack's cybernetic jaw ticks with brooding obsidian tension: "Look at me when I'm defending the firewall."
-â€¢ Scene 6: Elena hacks the orbital satellite in 4 seconds: "I'm in! Enhance the cufflink reflection!"
+""¢ Scene 6: Elena hacks the orbital satellite in 4 seconds: "I'm in! Enhance the cufflink reflection!"
 
 ACT III: THE TAC-COM MONOLOGUE & DEAD ANIMAL METAPHOR
-â€¢ Scene 7: Captured by cultured European space-mobster Baron Von Suture (Savile Row spacesuit, sipping Pinot Noir).
+""¢ Scene 7: Captured by cultured European space-mobster Baron Von Suture (Savile Row spacesuit, sipping Pinot Noir).
   Von Suture: "We are not so different, Jack. You chop firewood; I chop corporate governance."
-â€¢ Scene 8: The Doomsday Bomb has a giant red LED timer: 00:45... 00:44...
+""¢ Scene 8: The Doomsday Bomb has a giant red LED timer: 00:45... 00:44...
   Elena overhears Jack on comms: "We terminate the female asset at dawn." (He meant his toaster).
-â€¢ Scene 9: Elena runs into the salt mine, weeps over the dead space-seagull, and meditates
+""¢ Scene 9: Elena runs into the salt mine, weeps over the dead space-seagull, and meditates
   on the bleak impermanence of the post-industrial Baltic coastline.
 
 ACT IV: THE ONE-SECOND DEFUSAL & HEA
-â€¢ Scene 10: Jack fights Von Suture on a catwalk over an open reactor with hissing steam jets.
+""¢ Scene 10: Jack fights Von Suture on a catwalk over an open reactor with hissing steam jets.
   Von Suture falls into an industrial turbine while quoting Schopenhauer.
-â€¢ Scene 11: Timer is at 00:02. "Cut the blue tachyon wire! No, the red one!"
+""¢ Scene 11: Timer is at 00:02. "Cut the blue tachyon wire! No, the red one!"
   Jack cuts the red wire with his teeth at 00:01.
-â€¢ Scene 12: Jack buys Cambridge University for Elena. They kiss as the ancient alien obelisk collapses.
+""¢ Scene 12: Jack buys Cambridge University for Elena. They kiss as the ancient alien obelisk collapses.
   Outside, the freezing vacuum continues its quiet work upon the void.
   Jack does not retire to Ceres. (Amazon Bestseller / Booker Prize Longlist / Criterion Collection).
 ```

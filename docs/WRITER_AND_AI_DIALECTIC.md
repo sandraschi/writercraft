@@ -31,7 +31,7 @@ Anthropic's Claude models (and, by imitation, other frontier LLMs) have develope
 - **"A Testament To":** A reflexive moralizing device used to pump artificial grandeur into mundane events.
 - **"Nuanced" & "Multifaceted":** Cowardly adjectives deployed whenever the model is afraid to take a definitive stand.
 - **The Contrast Frame ("Not just X, but Y"):**
-  > *“This is not merely a tool for coding, but a fundamental rethinking of human agency.”*
+  > *"""This is not merely a tool for coding, but a fundamental rethinking of human agency."""*
   Every three paragraphs, the model manufactures an artificial antithesis.
 
 ---
@@ -53,7 +53,7 @@ Classical rhetoric (Aristotle, Cicero, Quintilian) codified the techniques of hu
 ### C. Ethos, Pathos, and Logos
 - **The Rule:** An argument balances credibility (Ethos), emotional connection (Pathos), and empirical logic (Logos).
 - **The AI Failure:** Models simulate Ethos through thesaurus words (excessive erudition), simulate Pathos through sensory clichés (*"shivers ran down"*, *"a testament to hope"*), and blur Logos into vague abstractions.
-- **The Subversion:** Ground Ethos in **dated local empirical reality** (e.g. *“On 2026-10-18 at 14:00 CET”*). Strip emotional declaration; let brutal facts generate the Pathos.
+- **The Subversion:** Ground Ethos in **dated local empirical reality** (e.g. *"""On 2026-10-18 at 14:00 CET"""*). Strip emotional declaration; let brutal facts generate the Pathos.
 
 ---
 
@@ -68,8 +68,8 @@ Classical rhetoric (Aristotle, Cicero, Quintilian) codified the techniques of hu
 | 5 | **The "Tapestry" Crutch** | *"A rich tapestry of human and machine collaboration."* | *"Twelve developers reviewing 4,000 automated pull requests."* |
 | 6 | **Moralizing Conclusions** | *"Ultimately, as we navigate this ever-evolving world, only time will tell..."* | *Cut the paragraph entirely. End on the last concrete fact.* |
 | 7 | **Overlaboring the Point** | Restating the thesis in paragraph 1, paragraph 2, and the conclusion using slight synonym variants. | Say it once with total clarity. Move immediately to the consequence. |
-| 8 | **Monotonic Cadence** | Every sentence is 16–22 words long. Calm, metronomic, deadening. | Staccato variation. Short. Punchy. Then follow with a sweeping periodic sentence that carries the reader across three clauses before resolving. |
-| 9 | **Decorative Obscurity** | Dropping terms like *“hermeneutic ontological prolegomenon”* without definition to sound profound. | Define the concept immediately using an everyday physical analog, or use the plain term. |
+| 8 | **Monotonic Cadence** | Every sentence is 16-22 words long. Calm, metronomic, deadening. | Staccato variation. Short. Punchy. Then follow with a sweeping periodic sentence that carries the reader across three clauses before resolving. |
+| 9 | **Decorative Obscurity** | Dropping terms like *"""hermeneutic ontological prolegomenon"""* without definition to sound profound. | Define the concept immediately using an everyday physical analog, or use the plain term. |
 | 10 | **Footnote Avoidance** | Jamming dense historical or technical citations into long, clumsy parentheticals inside the prose. | Use clean numerical footnotes `[^1]`. Keep the prose highway uncluttered for narrative speed. |
 | 11 | **"Throat-Clearing" Openers** | *"In today's fast-paced digital era, it is important to remember that..."* | *"In October 2026, the cost collapsed."* |
 | 12 | **The False Duality** | *"While critics argue X, proponents champion Y."* | Present the actual mechanism: who has the power to execute X? |
@@ -80,7 +80,7 @@ Classical rhetoric (Aristotle, Cicero, Quintilian) codified the techniques of hu
 | 17 | **Editorial Dialogue Tags** | *"He quipped nervously"*, *"she retorted sarcastically"*. | Use `said`, or let the dialogue action speak for itself. |
 | 18 | **Pseudo-Conversational Hype** | *"Buckle up, because things are about to get wild."* | Cut. Treat the reader as an adult colleague. |
 | 19 | **Sycophantic Flattery** | *"That is a brilliantly nuanced question that gets to the very heart..."* | Answer the query directly. |
-| 20 | **Missing Technical Anchors** | Talking about "cloud algorithms" without mentioning specific protocols, ports, or files. | Specify: *“FastMCP stdio JSON-RPC on port 14121.”* |
+| 20 | **Missing Technical Anchors** | Talking about "cloud algorithms" without mentioning specific protocols, ports, or files. | Specify: *"""FastMCP stdio JSON-RPC on port 14121."""* |
 
 ---
 

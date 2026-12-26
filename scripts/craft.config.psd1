@@ -7,7 +7,7 @@
     Display     = 'WriterCraft'
     AppPackage  = 'writercraft-app'
     AppBin      = 'writercraft'
-    AppSmoke    = @()
+    AppSmoke    = @('--smoke')
     CliPackage  = 'writercraft-app'
     CliBin      = 'writercraft-cli'
     CliSmoke    = @('--help')

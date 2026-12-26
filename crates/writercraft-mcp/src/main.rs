@@ -146,7 +146,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             },
                             {
                                 "name": "writercraft_generate_beats",
-                                "description": "Template beat sheet by genre (romance, thriller, scifi, horror and others)",
+                                "description": "Template beat sheet by genre (romance, thriller, action, scifi, frankenstein). Each beat says what the scene has to do. Any other genre gets scifi",
                                 "inputSchema": {
                                     "type": "object",
                                     "properties": {
@@ -322,7 +322,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             },
                             {
                                 "name": "writercraft_frankenstein_beats",
-                                "description": "The satirical Frankenstein Smorgasbord beat sheet: seven genres' worst habits in one plot",
+                                "description": "The satirical Frankenstein Smorgasbord beat sheet: four genres' worst habits in one plot",
                                 "inputSchema": {
                                     "type": "object",
                                     "properties": {

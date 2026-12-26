@@ -17,10 +17,10 @@ Yet their work survived the meat-grinder of history while tens of thousands of t
 ## 1. What Did They Actually Do Differently?
 
 ### A. Dostoevsky: Polyphony and the Suicide of Authorial Control
-In modern formula fiction (and AI slop), every character is a mouth-puppet for the author’s thesis or a predictable foil. 
+In modern formula fiction (and AI slop), every character is a mouth-puppet for the author""'s thesis or a predictable foil. 
 
-The Russian literary theorist Mikhail Bakhtin coined the term **Polyphony** to explain Dostoevsky’s genius: **Dostoevsky grants his characters complete sovereign consciousness.** 
-- In *The Brothers Karamazov*, Dostoevsky was a devout, conservative Russian Orthodox Christian. Yet when he writes Ivan Karamazov delivering the *Grand Inquisitor* monologue - arguing that God’s creation of a world where innocent children suffer is morally intolerable - Ivan’s argument is so devastating, intellectually superior, and terrifying that Dostoevsky himself admitted in his letters he feared he could not refute his own character.
+The Russian literary theorist Mikhail Bakhtin coined the term **Polyphony** to explain Dostoevsky""'s genius: **Dostoevsky grants his characters complete sovereign consciousness.** 
+- In *The Brothers Karamazov*, Dostoevsky was a devout, conservative Russian Orthodox Christian. Yet when he writes Ivan Karamazov delivering the *Grand Inquisitor* monologue - arguing that God""'s creation of a world where innocent children suffer is morally intolerable - Ivan""'s argument is so devastating, intellectually superior, and terrifying that Dostoevsky himself admitted in his letters he feared he could not refute his own character.
 - Raskolnikov in *Crime and Punishment* doesn't kill the pawnbroker because he's an "action villain." He kills her because he has trapped himself in a feverish, hyper-rationalist Western philosophical experiment: *Does an exceptional human have the moral right to overstep the law?*
 - The book is not "psychobabble"; it is **psychological dissonance held under total formal discipline**. Dostoevsky records the physiological rot of guilt - the ringing in the ears, the obsession with a frayed stitch in a pocket, the terror of an innocent knock at the door.
 
@@ -44,14 +44,14 @@ What actually turns a text into a classic? It is an intersection of several brut
 ### 1. Civilizational Seismology (Writing on the Fault-Line)
 Classics are almost always written at the precise moment an entire civilizational episteme is breaking apart:
 - **Dickens:** The exact moment the pastoral agrarian world was being shoved into coal-smoke, factory clock-time, and bureaucratic institutional alienation.
-- **Dostoevsky:** The exact moment Imperial Russia’s Orthodox soul collided with German nihilism, French socialism, and scientific materialism.
+- **Dostoevsky:** The exact moment Imperial Russia""'s Orthodox soul collided with German nihilism, French socialism, and scientific materialism.
 - **Homer:** The memory of the Bronze Age collapse preserved in the oral transition to the Archaic Greek polis.
-- **Historical Cataclysms (The French Revolution / Dzungar Genocide):** In *A Tale of Two Cities*, Dickens isn't using the French Revolution as scenic wallpaper; he is examining the terrifying thermodynamic law of history - that institutional cruelty inevitably breeds an equal, indiscriminate guillotine madness. If someone wrote a true epic on the **Dzungar genocide (1755–1758)** - the Qing empire's total annihilation of 600,000 Dzungar Mongols - it would survive only if it didn't reduce it to action-movie melodrama, but explored the terrifying bureaucratic mechanics of imperial eradication and the collision of nomadic Steppe memory with state power.
+- **Historical Cataclysms (The French Revolution / Dzungar Genocide):** In *A Tale of Two Cities*, Dickens isn't using the French Revolution as scenic wallpaper; he is examining the terrifying thermodynamic law of history - that institutional cruelty inevitably breeds an equal, indiscriminate guillotine madness. If someone wrote a true epic on the **Dzungar genocide (1755-1758)** - the Qing empire's total annihilation of 600,000 Dzungar Mongols - it would survive only if it didn't reduce it to action-movie melodrama, but explored the terrifying bureaucratic mechanics of imperial eradication and the collision of nomadic Steppe memory with state power.
 
 ### 2. The Irreducible Moral Paradox (The Unpayable Debt)
 Pulp fiction gives you **settled debts**: the hero shoots the terrorist, the lovers kiss at the airport, the account balances out.
 Classics leave you with **unpayable debts**:
-- In *A Tale of Two Cities*, Sydney Carton takes Charles Darnay’s place on the guillotine. It is a sacrifice of profound, sublime redemption, but it does not fix the world; it simply leaves Carton's severed head in the basket while the knitting women count the drops.
+- In *A Tale of Two Cities*, Sydney Carton takes Charles Darnay""'s place on the guillotine. It is a sacrifice of profound, sublime redemption, but it does not fix the world; it simply leaves Carton's severed head in the basket while the knitting women count the drops.
 - In *Crime and Punishment*, Raskolnikov's confession does not erase the murder; his redemption in Siberia requires years of bitter, silent cognitive reconstruction.
 
 ### 3. Linguistic Irregularity vs. Statistical Smoothness
