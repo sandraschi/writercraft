@@ -1,6 +1,15 @@
 # WriterCraft build log
 
-## 2026-12-26 - 0.5.0, built and tested, not published
+## 2026-12-26 - 0.5.0 published
+
+- **Built from** `6a60c94` with `scripts/release.ps1 -Publish`, gates included (93 tests, 1 off by
+  default). No failures. https://github.com/sandraschi/writercraft/releases/tag/v0.5.0
+- **Checked on the published files**, not on the earlier build: all downloads match `SHA256SUMS.txt`,
+  the installer test passed again (21 checks), and the programs in the zip are the released ones.
+- SHA-256 of the published setup file:
+  `7d920154ef9309fe004b444ba2cd38a05c9594fb0cda302451f3111165ef5b23`.
+
+## 2026-12-26 - 0.5.0, built and tested before publishing
 
 - **Built from** `1486fd9` with `scripts/release.ps1 -SkipGates`. The gates had passed just before on the
   same files: format, clippy, 93 tests (1 more is off by default, see below).

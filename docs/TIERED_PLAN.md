@@ -43,7 +43,7 @@ Tier 1: Core Engine ──> Tier 2: MCP / CLI ──> Tier 3: Desktop UI ──>
 - [x] Tab row mirrors the `Window` menu; bars and panels are switched in `View`.
 - [ ] Tofu Guard verification (100% font glyph coverage, zero tofu placeholder boxes).
 - [x] `writercraft --smoke` without a window.
-- [ ] A release with the new window with installer. 0.5.0 is built and tested (`BUILD_LOG.md`), not published.
+- [x] A release with the new window with installer: 0.5.0, published 2026-12-26 (`BUILD_LOG.md`).
 
 ### Next
 - [ ] Split a chapter in two and join two chapters.
