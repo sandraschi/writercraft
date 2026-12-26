@@ -53,7 +53,7 @@ pub struct WriterEngine {
 impl WriterEngine {
     pub fn new() -> Self {
         Self {
-            active_scenes: NarrativeModel::mock_act_one_scenes(),
+            active_scenes: NarrativeModel::sample_scenes(),
         }
     }
 

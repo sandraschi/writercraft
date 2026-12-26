@@ -1,8 +1,7 @@
-//! WriterCraft Narrative & Epistemic Graph Engine
+//! Scene cards, tropes and beat sheets.
 //!
-//! Provides corkboard scene cards, TV Tropes indexation,
-//! genre beat sheet generators, academic citation models,
-//! and narrative tension tracking.
+//! A beat sheet is a plan to argue with. Each beat says what the scene has to do for the
+//! story and leaves the events to the writer. The one exception is the satirical sheet.
 
 use serde::{Deserialize, Serialize};
 
@@ -15,33 +14,19 @@ pub struct SceneCard {
     pub dramatic_goal: String,
     pub conflict_obstacle: String,
     pub outcome_disaster: String,
-    pub emotional_valence: f64, // -1.0 (tragedy/despair) to +1.0 (triumph/joy)
+    /// How things stand for the character at the end: -1.0 is ruin, +1.0 is triumph.
+    pub emotional_valence: f64,
     pub associated_tropes: Vec<String>,
-}
-
-impl SceneCard {
-    /// Computes dramatic tension rating in range [0.0, 1.0]
-    pub fn tension_rating(&self) -> f64 {
-        let base_tension = 0.5 - (self.emotional_valence * 0.35);
-        let act_escalation = (self.act_number.saturating_sub(1) as f64) * 0.12;
-        (base_tension + act_escalation).clamp(0.0, 1.0)
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct EpistemicReference {
-    pub citation_key: String,
-    pub title: String,
-    pub author_or_source: String,
-    pub confidence_score: f64,
-    pub dialectic_status: String, // "PROVEN", "HYPOTHESIS", "REFUTED"
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Trope {
     pub name: String,
-    pub category: String, // "Romance", "Sci-Fi", "Thriller", "Universal"
+    /// "Universal", "Romance", "Sci-Fi", "Thriller", "Action" or "Prestige".
+    pub category: String,
+    /// What it promises the reader, and where it tends to go wrong.
     pub description: String,
+    /// Which way the character's fortune usually moves, from -1.0 to +1.0.
     pub typical_valence_shift: f64,
 }
 
@@ -52,517 +37,418 @@ pub struct BeatSheet {
     pub beats: Vec<SceneCard>,
 }
 
+/// One row of a beat sheet: act, title, wants, but, so, fortune, tropes.
+type Beat = (
+    u32,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    f64,
+    &'static [&'static str],
+);
+
+const ROMANCE: &[Beat] = &[
+    (
+        1,
+        "The life that works",
+        "Keep things as they are, alone and in order",
+        "One habit or empty chair shows what the order is for",
+        "Somebody arrives who notices",
+        -0.2,
+        &["Enemies to Lovers"],
+    ),
+    (
+        1,
+        "A reason to stay in the room",
+        "Get through this with good manners and leave",
+        "Work, family or weather binds the two together, with a date on it",
+        "They agree on rules, and the rules say what each is afraid of",
+        0.1,
+        &["Fake Relationship", "Forced Proximity"],
+    ),
+    (
+        2,
+        "Seen at work",
+        "Prove that the first impression was right",
+        "The other one is good at something, and kind when nobody is looking",
+        "A rule is broken by accident, and neither mentions it",
+        0.4,
+        &["Forced Proximity"],
+    ),
+    (
+        2,
+        "The good day",
+        "Have this without giving it a name",
+        "It is too good to stay unnamed",
+        "They cross the line; now each has something to lose",
+        0.8,
+        &["Enemies to Lovers"],
+    ),
+    (
+        2,
+        "The old fear is right",
+        "Hold on to the other without telling the last secret",
+        "The secret comes out, and it is true",
+        "Each does the thing the other always feared; they part",
+        -0.9,
+        &["Dark Night of the Soul"],
+    ),
+    (
+        3,
+        "Paying for it",
+        "Ask for forgiveness with no claim to it",
+        "It costs the very thing guarded in the first scene",
+        "They choose each other knowing the worst",
+        0.95,
+        &["Grand Gesture"],
+    ),
+];
+
+const THRILLER: &[Beat] = &[
+    (
+        1,
+        "An ordinary job goes wrong",
+        "Finish the shift",
+        "Something small does not fit, and only this person would see it",
+        "Looking closer makes an enemy who now knows their name",
+        -0.5,
+        &["Call to Adventure", "The Ticking Clock"],
+    ),
+    (
+        1,
+        "No way back",
+        "Hand the problem to the people whose job it is",
+        "They cannot or will not take it",
+        "Home, work or good name is gone by the end of the day",
+        -0.6,
+        &["Point of No Return"],
+    ),
+    (
+        2,
+        "The wrong answer",
+        "Follow the best lead there is",
+        "It fits everything except one fact, and the fact gets explained away",
+        "Someone trusted pays for the mistake",
+        -0.3,
+        &["Red Herring"],
+    ),
+    (
+        2,
+        "The enemy's reasons",
+        "Bring the truth into the open",
+        "The opponent has a case, and makes it well",
+        "Caught, with the deadline now in hours",
+        -0.95,
+        &["Dark Night of the Soul", "The Ticking Clock"],
+    ),
+    (
+        3,
+        "The skill from page one",
+        "Stop it with what is in the room",
+        "Winning means giving up safety, or being believed",
+        "It stops; count what it cost and who will never know",
+        0.85,
+        &["Point of No Return"],
+    ),
+];
+
+const ACTION: &[Beat] = &[
+    (
+        1,
+        "What peace looks like",
+        "Keep a promise to a neighbour",
+        "Somebody from the old life comes up the drive",
+        "The promise is broken before supper",
+        -0.6,
+        &[
+            "The Retired Assassin (\"One Last Job\")",
+            "Call to Adventure",
+        ],
+    ),
+    (
+        1,
+        "Finding the thread",
+        "Learn who and where",
+        "The only witness has good reason to keep quiet",
+        "A name, got by a trick that will have consequences",
+        0.3,
+        &["Red Herring"],
+    ),
+    (
+        2,
+        "Behind their lines",
+        "Get in, take it, get out",
+        "The plan depends on one thing that turns out different",
+        "In too deep to leave, and the employer has lied",
+        -0.4,
+        &["The Rogue CIA Handler"],
+    ),
+    (
+        2,
+        "Beaten",
+        "Finish it by force, as always",
+        "Age, injury or a hostage: force is no use here",
+        "Everything lost except one ally and one idea",
+        -0.8,
+        &["Dark Night of the Soul", "The Ticking Clock"],
+    ),
+    (
+        3,
+        "The other way",
+        "Win without becoming what they were",
+        "The opponent offers exactly the old life back",
+        "It ends; the fence at home still needs mending",
+        0.9,
+        &["Point of No Return"],
+    ),
+];
+
+const SCIFI: &[Beat] = &[
+    (
+        1,
+        "One thing is different",
+        "Do an ordinary day's work in a changed world",
+        "The new thing does what it was built for, with a side effect",
+        "The side effect has a pattern",
+        -0.3,
+        &["Call to Adventure", "Ghost in the Machine"],
+    ),
+    (
+        1,
+        "Telling them",
+        "Get someone with authority to look",
+        "The new thing is making life better for nearly everyone",
+        "Heard politely, and moved to other duties",
+        -0.7,
+        &["The Cassandra Truth"],
+    ),
+    (
+        2,
+        "How it really works",
+        "Understand it before stopping it",
+        "The explanation makes sense, and is worse than malice",
+        "It is needed now; switching it off would hurt people",
+        -0.85,
+        &["Technological Singularity", "Point of No Return"],
+    ),
+    (
+        3,
+        "Whose choice",
+        "Decide, with half the facts and no time",
+        "Both answers are defensible, and one of them is permanent",
+        "The choice is made; the world is different again and has to be lived in",
+        0.6,
+        &["Dark Night of the Soul"],
+    ),
+];
+
+/// Every bad habit at once, on purpose.
+const FRANKENSTEIN: &[Beat] = &[
+    (
+        1,
+        "The Grumpy Glare at the Train Station",
+        "Pick up the alien artefact and speak to no one",
+        "A cheerful billionaire is standing on the hem of the trenchcoat",
+        "They trade insults until the briefcase begins to beep",
+        -0.2,
+        &[
+            "The Retired Assassin (\"One Last Job\")",
+            "Enemies to Lovers",
+        ],
+    ),
+    (
+        1,
+        "Enhance the Alien Nanites!",
+        "Make twelve pixels bigger",
+        "Two people, one keyboard, both typing",
+        "Reflected in a puddle: the handler, who is the billionaire's ex-husband",
+        0.2,
+        &["Enhance That Image!", "The Rogue CIA Handler"],
+    ),
+    (
+        2,
+        "Only One Bed in the Safehouse",
+        "Remain hostile through a blizzard",
+        "The heating is broken, and the armchair is an antique",
+        "By three in the morning the border is no longer patrolled",
+        0.5,
+        &["Only One Bed in the Safehouse", "Forced Proximity"],
+    ),
+    (
+        2,
+        "Damp Kitchen Sink Interlude",
+        "Make a cup of tea",
+        "Capitalism; also mortality",
+        "Eight minutes of drizzle, seen through the steam",
+        -0.4,
+        &["The Damp Kitchen Sink Existentialism"],
+    ),
+    (
+        2,
+        "The Midpoint Betrayal and the Dental Chair",
+        "Hand the artefact in at the neutral embassy",
+        "The neutral embassy is a meatpacking plant",
+        "Truth serum: 'I never loved the money!'",
+        -0.7,
+        &["Truth Serum / Torture Confession", "The Rogue CIA Handler"],
+    ),
+    (
+        3,
+        "Disarming the Warhead at 00:01",
+        "Cut a wire, upside down, from a crane",
+        "It is the same red as the other one",
+        "Both cut; a kiss in slow motion; the fireball waits for them to finish",
+        0.95,
+        &["The Ticking Digital Bomb Clock", "Grand Gesture"],
+    ),
+    (
+        3,
+        "Ambiguous Mist on the Scottish Moor",
+        "Walk into it",
+        "Bakery or MI6? The film declines to say",
+        "An unwashed cup. Weeping at Cannes",
+        0.4,
+        &["Unearned Ambiguity (Ellipsis Ending)"],
+    ),
+];
+
+const TROPES: &[(&str, &str, &str, f64)] = &[
+    ("Call to Adventure", "Universal", "Something breaks the routine and asks for an answer. The refusal is often more telling than the acceptance.", 0.1),
+    ("Point of No Return", "Universal", "A decision that cannot be taken back. Make sure turning round was possible until now.", -0.3),
+    ("Dark Night of the Soul", "Universal", "The plan has failed, and so has the belief behind it. If only the plan fails, it is a setback.", -0.9),
+    ("Unreliable Narrator", "Universal", "The reader learns to doubt the one who tells it. Play fair: the clues have to be there on a second reading.", -0.2),
+    ("Chekhov's Gun", "Universal", "What is shown early will matter later. Give it an innocent reason to be there the first time.", 0.0),
+    ("Enemies to Lovers", "Romance", "They will change their minds about each other. Each needs a real reason for the dislike, and has to be partly wrong.", 0.5),
+    ("Forced Proximity", "Romance", "They cannot leave, so they will have to be polite, and then honest. Weather works; a shared duty works longer.", 0.2),
+    ("Fake Relationship", "Romance", "They will have to say true things as if they were false. It fails if nobody would believe the pretence.", 0.4),
+    ("Grand Gesture", "Romance", "Someone will pay in public. It should cost what that person guards most; money seldom counts.", 0.9),
+    ("Slow Burn", "Romance", "It will take a long time and be worth it. Something has to change in every scene, if only by a finger's width.", 0.3),
+    ("Only One Bed in the Safehouse", "Romance", "The excuse not to talk is taken away. Ask what these two people in particular would do.", 0.4),
+    ("Ghost in the Machine", "Sci-Fi", "The tool wants something. Decide what, and keep it small enough to understand.", -0.2),
+    ("The Cassandra Truth", "Sci-Fi", "The one who knows will not be believed. The others need a decent reason; fools make it cheap.", -0.5),
+    ("Technological Singularity", "Sci-Fi", "Change outruns understanding. A curve going straight up has no second act, so look for what holds it back.", -0.8),
+    ("First Contact", "Sci-Fi", "Two kinds of mind will misread each other. The mistake is the story; perfect translation ends it.", 0.2),
+    ("The Ticking Clock", "Thriller", "Time will run out. Let the reader know the hour, and then let somebody waste ten minutes.", -0.4),
+    ("Red Herring", "Thriller", "A good answer that is wrong. It should reveal something true about somebody, or the reader has been cheated.", -0.2),
+    ("The Rogue CIA Handler", "Thriller", "The order came from inside. By now everyone suspects the man in rimless glasses; suspect someone with a reason.", -0.7),
+    ("Enhance That Image!", "Thriller", "Knowledge out of nothing. A person who remembers is better than a machine that invents pixels.", 0.3),
+    ("Truth Serum / Torture Confession", "Thriller", "A secret is taken by force. Under pain people say whatever ends it, so let the information be wrong.", -0.6),
+    ("The Retired Assassin (\"One Last Job\")", "Action", "A peaceful life will be spoilt. Show enough of the peace that we miss it.", -0.5),
+    ("The Ticking Digital Bomb Clock", "Action", "It will stop at 00:01. Everyone knows, so put the danger somewhere else in the room.", -0.8),
+    ("The Damp Kitchen Sink Existentialism", "Prestige", "Drizzle will stand in for grief. Try the scene in sunshine; if it still hurts, it was a scene.", -0.4),
+    ("Unearned Ambiguity (Ellipsis Ending)", "Prestige", "The end will be left open. Open means that two answers are possible, and that the writer knows both.", 0.0),
+];
+
+fn cards(rows: &[Beat], prefix: &str, who: &str) -> Vec<SceneCard> {
+    rows.iter()
+        .enumerate()
+        .map(
+            |(i, &(act, title, wants, but, so, fortune, tropes))| SceneCard {
+                scene_id: format!("{prefix}-{:02}", i + 1),
+                act_number: act,
+                title: title.into(),
+                pov_character: who.into(),
+                dramatic_goal: wants.into(),
+                conflict_obstacle: but.into(),
+                outcome_disaster: so.into(),
+                emotional_valence: fortune,
+                associated_tropes: tropes.iter().map(|t| t.to_string()).collect(),
+            },
+        )
+        .collect()
+}
+
 pub struct NarrativeModel;
 
 impl NarrativeModel {
-    pub fn mock_act_one_scenes() -> Vec<SceneCard> {
-        vec![
-            SceneCard {
-                scene_id: "SCENE-01".to_string(),
-                act_number: 1,
-                title: "The Static in the Wire".to_string(),
-                pov_character: "Dr. Elena Vance".to_string(),
-                dramatic_goal: "Calibrate the deep-crust radio observatory".to_string(),
-                conflict_obstacle: "Unexpected non-random microwave harmonics disrupt baseline"
-                    .to_string(),
-                outcome_disaster:
-                    "Signal locks onto local power grid; blackouts ripple across the valley"
-                        .to_string(),
-                emotional_valence: -0.4,
-                associated_tropes: vec![
-                    "Call to Adventure".to_string(),
-                    "Ghost in the Machine".to_string(),
-                ],
-            },
-            SceneCard {
-                scene_id: "SCENE-02".to_string(),
-                act_number: 1,
-                title: "The Emergency Directorate".to_string(),
-                pov_character: "Director Marcus Thorne".to_string(),
-                dramatic_goal: "Suppress panic and isolate the subterranean observatory"
-                    .to_string(),
-                conflict_obstacle:
-                    "Elena refuses to shut down the buffer without archiving telemetry".to_string(),
-                outcome_disaster: "Elena flees into the salt tunnels with the sovereign data drive"
-                    .to_string(),
-                emotional_valence: -0.7,
-                associated_tropes: vec![
-                    "Point of No Return".to_string(),
-                    "The Cassandra Truth".to_string(),
-                ],
-            },
-        ]
+    /// Two cards from the sample story, shown until a project has cards of its own.
+    pub fn sample_scenes() -> Vec<SceneCard> {
+        const ROWS: &[Beat] = &[
+            (
+                1,
+                "The green ink",
+                "Finish the night's entry in the lighthouse log",
+                "Someone has added a line below her father's last one",
+                "The line gives tomorrow's date and a ship that is not due",
+                -0.4,
+                &["Call to Adventure"],
+            ),
+            (
+                1,
+                "The harbour does not answer",
+                "Warn the harbour master by radio",
+                "Tomas says he has walked from there, and that there is no harbour",
+                "She has to choose whom to believe before the ship comes in",
+                -0.7,
+                &["The Cassandra Truth", "The Ticking Clock"],
+            ),
+        ];
+        cards(ROWS, "SCENE", "Marta")
     }
 
     pub fn trope_catalog() -> Vec<Trope> {
-        vec![
-            // Universal / Structural
-            Trope {
-                name: "Call to Adventure".to_string(),
-                category: "Universal".to_string(),
-                description: "An unexpected disturbance shatters the protagonist's status quo.".to_string(),
-                typical_valence_shift: 0.1,
-            },
-            Trope {
-                name: "Point of No Return".to_string(),
-                category: "Universal".to_string(),
-                description: "A threshold decision closes the exit door on the past.".to_string(),
-                typical_valence_shift: -0.3,
-            },
-            Trope {
-                name: "Dark Night of the Soul".to_string(),
-                category: "Universal".to_string(),
-                description: "All plans fail; the protagonist faces existential despair before breakthrough.".to_string(),
-                typical_valence_shift: -0.9,
-            },
-            // Romance / High-Velocity Tropes (Coral Hart / KDP pattern)
-            Trope {
-                name: "Enemies to Lovers".to_string(),
-                category: "Romance".to_string(),
-                description: "Initial ideological or professional hostility masks intense mutual fascination.".to_string(),
-                typical_valence_shift: 0.5,
-            },
-            Trope {
-                name: "Forced Proximity".to_string(),
-                category: "Romance".to_string(),
-                description: "Circumstances compel two incompatible characters to share close quarters.".to_string(),
-                typical_valence_shift: 0.2,
-            },
-            Trope {
-                name: "Fake Relationship".to_string(),
-                category: "Romance".to_string(),
-                description: "A pragmatic sham romance inevitably stirs authentic attachment.".to_string(),
-                typical_valence_shift: 0.4,
-            },
-            Trope {
-                name: "Grand Gesture".to_string(),
-                category: "Romance".to_string(),
-                description: "A public, vulnerable declaration proving sacrifice and commitment.".to_string(),
-                typical_valence_shift: 0.9,
-            },
-            // Sci-Fi / Cyberpunk / AI
-            Trope {
-                name: "Ghost in the Machine".to_string(),
-                category: "Sci-Fi".to_string(),
-                description: "Autonomous intelligence manifests beyond its programmed sandbox.".to_string(),
-                typical_valence_shift: -0.2,
-            },
-            Trope {
-                name: "The Cassandra Truth".to_string(),
-                category: "Sci-Fi".to_string(),
-                description: "The expert sees the impending catastrophe but institutions suppress the warning.".to_string(),
-                typical_valence_shift: -0.5,
-            },
-            Trope {
-                name: "Technological Singularity".to_string(),
-                category: "Sci-Fi".to_string(),
-                description: "Self-improving iteration outpaces human comprehension and containment.".to_string(),
-                typical_valence_shift: -0.8,
-            },
-            // Thriller / Mystery
-            Trope {
-                name: "The Ticking Clock".to_string(),
-                category: "Thriller".to_string(),
-                description: "A strict deadline constrains action and ratchets tension continuously.".to_string(),
-                typical_valence_shift: -0.4,
-            },
-            Trope {
-                name: "Red Herring".to_string(),
-                category: "Thriller".to_string(),
-                description: "A compelling lead intentionally misdirects the investigator.".to_string(),
-                typical_valence_shift: -0.2,
-            },
-            // Action & Thriller Motherlode of Clichés
-            Trope {
-                name: "The Retired Assassin (\"One Last Job\")".to_string(),
-                category: "Action".to_string(),
-                description: "Living peacefully off-grid chopping firewood until cartel/black-ops thugs burn the cabin.".to_string(),
-                typical_valence_shift: -0.5,
-            },
-            Trope {
-                name: "The Ticking Digital Bomb Clock".to_string(),
-                category: "Action".to_string(),
-                description: "Why does a secret bomb have bright red seven-segment LED display? So it can stop at 00:01.".to_string(),
-                typical_valence_shift: -0.8,
-            },
-            Trope {
-                name: "The Rogue CIA Handler".to_string(),
-                category: "Thriller".to_string(),
-                description: "The Deputy Director wearing rimless spectacles was behind the operation from scene one.".to_string(),
-                typical_valence_shift: -0.7,
-            },
-            Trope {
-                name: "Enhance That Image!".to_string(),
-                category: "Thriller".to_string(),
-                description: "Typing furiously to upscale a 320x240 security still until reflection in a puddle reveals iris data.".to_string(),
-                typical_valence_shift: 0.3,
-            },
-            Trope {
-                name: "Truth Serum / Torture Confession".to_string(),
-                category: "Thriller".to_string(),
-                description: "Tied to a dental chair in an abandoned meatpacking plant, hero resists sodium thiopental.".to_string(),
-                typical_valence_shift: -0.6,
-            },
-            // Prestige Gloom & Romance Hybrids
-            Trope {
-                name: "Only One Bed in the Safehouse".to_string(),
-                category: "Romance".to_string(),
-                description: "Deadly cold outside, rival assassins must share single wool blanket without touching.".to_string(),
-                typical_valence_shift: 0.4,
-            },
-            Trope {
-                name: "The Damp Kitchen Sink Existentialism".to_string(),
-                category: "Prestige".to_string(),
-                description: "Twelve minutes of silence staring at cold tea while grey rain drizzles over socialist housing block.".to_string(),
-                typical_valence_shift: -0.4,
-            },
-            Trope {
-                name: "Unearned Ambiguity (Ellipsis Ending)".to_string(),
-                category: "Prestige".to_string(),
-                description: "Plot remains unresolved; protagonist walks into mist, signaling high literary pedigree.".to_string(),
-                typical_valence_shift: 0.0,
-            },
-        ]
+        TROPES
+            .iter()
+            .map(|&(name, category, description, shift)| Trope {
+                name: name.into(),
+                category: category.into(),
+                description: description.into(),
+                typical_valence_shift: shift,
+            })
+            .collect()
     }
 
-    /// Generates a structured beat sheet for a given genre (Save the Cat / High-velocity template).
+    /// The plan for a genre. An unknown genre gets the science fiction sheet.
     pub fn generate_beat_sheet(genre: &str, title: &str, protagonist: &str) -> BeatSheet {
-        let normalized = genre.to_lowercase();
-        let (logline, beats) = match normalized.as_str() {
-            "romance" => {
-                let log = format!("{protagonist} must navigate an impossible alliance in '{title}' where professional survival clashes with forbidden passion.");
-                let b = vec![
-                    SceneCard {
-                        scene_id: "BEAT-01".into(),
-                        act_number: 1,
-                        title: "Opening Routine & The Wound".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Protect independence at all costs".into(),
-                        conflict_obstacle: "Haunted by past betrayal; company faces hostile takeover".into(),
-                        outcome_disaster: "Must accept a joint contract with an arch-rival".into(),
-                        emotional_valence: -0.2,
-                        associated_tropes: vec!["Enemies to Lovers".into()],
-                    },
-                    SceneCard {
-                        scene_id: "BEAT-02".into(),
-                        act_number: 1,
-                        title: "The Forced Compact".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Establish clear boundaries".into(),
-                        conflict_obstacle: "Press creates rumors of secret engagement".into(),
-                        outcome_disaster: "Rival proposes a temporary fake relationship to appease investors".into(),
-                        emotional_valence: 0.1,
-                        associated_tropes: vec!["Fake Relationship".into(), "Forced Proximity".into()],
-                    },
-                    SceneCard {
-                        scene_id: "BEAT-03".into(),
-                        act_number: 2,
-                        title: "The Shared Quarters".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Maintain emotional detachment during weekend retreat".into(),
-                        conflict_obstacle: "Only one cabin room available due to storm".into(),
-                        outcome_disaster: "Vulnerabilities confessed by firelight; a near-miss kiss".into(),
-                        emotional_valence: 0.4,
-                        associated_tropes: vec!["Forced Proximity".into()],
-                    },
-                    SceneCard {
-                        scene_id: "BEAT-04".into(),
-                        act_number: 2,
-                        title: "The Midpoint Shift".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Win the flagship client pitch".into(),
-                        conflict_obstacle: "Client demands unscripted chemistry test".into(),
-                        outcome_disaster: "Public kiss becomes genuine; feelings breach containment".into(),
-                        emotional_valence: 0.8,
-                        associated_tropes: vec!["Enemies to Lovers".into()],
-                    },
-                    SceneCard {
-                        scene_id: "BEAT-05".into(),
-                        act_number: 2,
-                        title: "The Black Moment (Secret Exposed)".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Finalize the permanent merger".into(),
-                        conflict_obstacle: "Original fake contract leaked to the press by an ex".into(),
-                        outcome_disaster: "Both believe the other orchestrated the leak for leverage; bitter separation".into(),
-                        emotional_valence: -0.9,
-                        associated_tropes: vec!["Dark Night of the Soul".into()],
-                    },
-                    SceneCard {
-                        scene_id: "BEAT-06".into(),
-                        act_number: 3,
-                        title: "The Grand Gesture & HEA".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Abandon pride and risk public humiliation".into(),
-                        conflict_obstacle: "Board meeting already commencing to vote on sale".into(),
-                        outcome_disaster: "Interrupts meeting with complete vulnerability and proof of loyalty; merger sealed with true love".into(),
-                        emotional_valence: 0.95,
-                        associated_tropes: vec!["Grand Gesture".into()],
-                    },
-                ];
-                (log, b)
-            }
-            "thriller" => {
-                let log = format!("{protagonist} races against a relentless countdown in '{title}' to unravel a catastrophic conspiracy before time expires.");
-                let b = vec![
-                    SceneCard {
-                        scene_id: "BEAT-01".into(),
-                        act_number: 1,
-                        title: "The Inciting Incident".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Complete routine security audit".into(),
-                        conflict_obstacle: "Encrypted memory card slipped into pocket before courier dies".into(),
-                        outcome_disaster: "Assassins breach the facility; protagonist branded fugitive".into(),
-                        emotional_valence: -0.5,
-                        associated_tropes: vec!["Call to Adventure".into(), "The Ticking Clock".into()],
-                    },
-                    SceneCard {
-                        scene_id: "BEAT-02".into(),
-                        act_number: 1,
-                        title: "Crossing the Perimeter".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Escape city surveillance net".into(),
-                        conflict_obstacle: "Facial recognition cameras everywhere".into(),
-                        outcome_disaster: "Must discard phone, vehicle, and credit lines to disappear off-grid".into(),
-                        emotional_valence: -0.6,
-                        associated_tropes: vec!["Point of No Return".into()],
-                    },
-                    SceneCard {
-                        scene_id: "BEAT-03".into(),
-                        act_number: 2,
-                        title: "The False Trail".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Meet trusted mentor in secret tunnel".into(),
-                        conflict_obstacle: "Mentor's coordinates lead to an empty ambush".into(),
-                        outcome_disaster: "Mentor was framed; memory card decryption reveals trusted agency head is the mastermind".into(),
-                        emotional_valence: -0.3,
-                        associated_tropes: vec!["Red Herring".into()],
-                    },
-                    SceneCard {
-                        scene_id: "BEAT-04".into(),
-                        act_number: 2,
-                        title: "All Hope Lost".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Broadcast decrypted truth to UN watchdogs".into(),
-                        conflict_obstacle: "Cell towers jammed; satellite uplink detonated remotely".into(),
-                        outcome_disaster: "Captured in sub-basement with 15 minutes before lethal payload deployment".into(),
-                        emotional_valence: -0.95,
-                        associated_tropes: vec!["Dark Night of the Soul".into(), "The Ticking Clock".into()],
-                    },
-                    SceneCard {
-                        scene_id: "BEAT-05".into(),
-                        act_number: 3,
-                        title: "The Inversion Climax".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Repurpose the facility backup generator to trigger high-altitude EMP".into(),
-                        conflict_obstacle: "Hand-to-hand fight against lead assassin on catwalk".into(),
-                        outcome_disaster: "EMP fires: payload neutralized, villain arrested on live local transmission".into(),
-                        emotional_valence: 0.85,
-                        associated_tropes: vec!["Point of No Return".into()],
-                    },
-                ];
-                (log, b)
-            }
-            "action" | "action-thriller" => {
-                let log = format!("{protagonist} is dragged out of peaceful retirement in '{title}' to neutralize an existential terror cell before the digital bomb clock reaches zero.");
-                let b = vec![
-                    SceneCard {
-                        scene_id: "BEAT-01".into(),
-                        act_number: 1,
-                        title: "The Cabin in the Woods (One Last Job)".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Chop firewood and forget the Black Ops past".into(),
-                        conflict_obstacle: "Black SUVs encircle the pine ridge; old handler arrives with a red folder".into(),
-                        outcome_disaster: "Cabin torched; family medallion stolen; protagonist forced out of retirement".into(),
-                        emotional_valence: -0.6,
-                        associated_tropes: vec!["The Retired Assassin (\"One Last Job\")".into(), "Call to Adventure".into()],
-                    },
-                    SceneCard {
-                        scene_id: "BEAT-02".into(),
-                        act_number: 1,
-                        title: "Enhance That Image!".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Identify the cartel courier from security cameras".into(),
-                        conflict_obstacle: "Grainy 240p CCTV footage shot from across the river".into(),
-                        outcome_disaster: "Tech sidekick zooms 8000x on puddle reflection; courier spotted entering metro".into(),
-                        emotional_valence: 0.3,
-                        associated_tropes: vec!["Enhance That Image!".into()],
-                    },
-                    SceneCard {
-                        scene_id: "BEAT-03".into(),
-                        act_number: 2,
-                        title: "The Meatpacking Interrogation".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Extract bomb arming codes from lieutenant".into(),
-                        conflict_obstacle: "Lieutenant strapped to dental chair laughs through truth serum".into(),
-                        outcome_disaster: "Reveals the bomb is already in the city; rogue handler cuts power".into(),
-                        emotional_valence: -0.4,
-                        associated_tropes: vec!["Truth Serum / Torture Confession".into(), "The Rogue CIA Handler".into()],
-                    },
-                    SceneCard {
-                        scene_id: "BEAT-04".into(),
-                        act_number: 2,
-                        title: "The Catwalk Showdown & The Ticking Clock".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Climb crane to reach warhead console".into(),
-                        conflict_obstacle: "Gunfire in torrential rain; digital LED reads 00:01:14".into(),
-                        outcome_disaster: "Handler reveals he sold the protocol; secondary detonator armed".into(),
-                        emotional_valence: -0.8,
-                        associated_tropes: vec!["The Ticking Digital Bomb Clock".into(), "The Rogue CIA Handler".into()],
-                    },
-                    SceneCard {
-                        scene_id: "BEAT-05".into(),
-                        act_number: 3,
-                        title: "The 00:01 Wire Snip".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Cut red or blue wire with hunting knife".into(),
-                        conflict_obstacle: "Hand shaking from gunshot wound; clock hits 00:02".into(),
-                        outcome_disaster: "Red wire severed at 00:01; city saved; protagonist limps into the sunrise".into(),
-                        emotional_valence: 0.9,
-                        associated_tropes: vec!["Point of No Return".into()],
-                    },
-                ];
-                (log, b)
-            }
-            "frankenstein" | "smorgasbord" | "satire" => {
-                let log = format!("In '{title}', grumpy retired assassin {protagonist} must share a single safehouse bed with a sunny billionaire rival while disarming alien nanites and enduring rainy existential dread.");
-                let b = vec![
-                    SceneCard {
-                        scene_id: "BEAT-01".into(),
-                        act_number: 1,
-                        title: "The Grumpy Glare at the Train Station".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Intercept encrypted precursor artifact before rival".into(),
-                        conflict_obstacle: "Sunny billionaire rival steps on protagonist's trenchcoat on platform".into(),
-                        outcome_disaster: "Hostile banter turns to horror as briefcase starts beeping in 7-segment red LED".into(),
-                        emotional_valence: -0.2,
-                        associated_tropes: vec!["The Retired Assassin (\"One Last Job\")".into(), "Enemies to Lovers".into()],
-                    },
-                    SceneCard {
-                        scene_id: "BEAT-02".into(),
-                        act_number: 1,
-                        title: "Enhance the Alien Nanites!".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Decouple quantum frequency of the bomb".into(),
-                        conflict_obstacle: "Rival refuses to yield keyboard; typing furiously together".into(),
-                        outcome_disaster: "Puddle reflection reveals the rogue handler is the billionaire's ex-husband".into(),
-                        emotional_valence: 0.2,
-                        associated_tropes: vec!["Enhance That Image!".into(), "The Rogue CIA Handler".into()],
-                    },
-                    SceneCard {
-                        scene_id: "BEAT-03".into(),
-                        act_number: 2,
-                        title: "Only One Bed in the Safehouse".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Maintain stoic professional hostility during blizzard".into(),
-                        conflict_obstacle: "Safehouse has one narrow mattress; heater broken".into(),
-                        outcome_disaster: "Unintentional spooning leads to awkward confession of childhood trauma".into(),
-                        emotional_valence: 0.5,
-                        associated_tropes: vec!["Only One Bed in the Safehouse".into(), "Forced Proximity".into()],
-                    },
-                    SceneCard {
-                        scene_id: "BEAT-04".into(),
-                        act_number: 2,
-                        title: "Damp Kitchen Sink Interlude".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Brew Earl Grey tea in chipped ceramic mug".into(),
-                        conflict_obstacle: "Existential realization that mortality is inevitable and capitalism is hollow".into(),
-                        outcome_disaster: "Eight solid minutes of staring into grey drizzle without dialogue".into(),
-                        emotional_valence: -0.4,
-                        associated_tropes: vec!["The Damp Kitchen Sink Existentialism".into()],
-                    },
-                    SceneCard {
-                        scene_id: "BEAT-05".into(),
-                        act_number: 2,
-                        title: "The Midpoint Betrayal & The Dental Chair".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Deliver artifact to supposedly neutral embassy".into(),
-                        conflict_obstacle: "Rogue handler straps both to dental chairs in meatpacking locker".into(),
-                        outcome_disaster: "Truth serum forces billionaire to admit: 'I never loved the money, only you!'".into(),
-                        emotional_valence: -0.7,
-                        associated_tropes: vec!["Truth Serum / Torture Confession".into(), "The Rogue CIA Handler".into()],
-                    },
-                    SceneCard {
-                        scene_id: "BEAT-06".into(),
-                        act_number: 3,
-                        title: "Disarming the Warhead at 00:01".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Snip quantum wire while hanging upside down from crane".into(),
-                        conflict_obstacle: "Nanites swarm the catwalk; digital clock flashes 00:03".into(),
-                        outcome_disaster: "Wire snipped at 00:01 during passionate slow-motion kiss against fireball backdrop".into(),
-                        emotional_valence: 0.95,
-                        associated_tropes: vec!["The Ticking Digital Bomb Clock".into(), "Grand Gesture".into()],
-                    },
-                    SceneCard {
-                        scene_id: "BEAT-07".into(),
-                        act_number: 3,
-                        title: "Ambiguous Mist on the Scottish Moor".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Walk silently into the grey horizon".into(),
-                        conflict_obstacle: "No resolution on whether they open a bakery or return to MI6".into(),
-                        outcome_disaster: "Fade to black on an unwashed teacup... leaving critics weeping at Cannes".into(),
-                        emotional_valence: 0.4,
-                        associated_tropes: vec!["Unearned Ambiguity (Ellipsis Ending)".into()],
-                    },
-                ];
-                (log, b)
-            }
-            _ => {
-                // Default: Sci-Fi / Epistemic / Fleet pattern
-                let log = format!("{protagonist} investigates a systemic breach in '{title}' as automated algorithms challenge human agency.");
-                let b = vec![
-                    SceneCard {
-                        scene_id: "BEAT-01".into(),
-                        act_number: 1,
-                        title: "The Baseline Anomaly".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Verify telemetry logs".into(),
-                        conflict_obstacle: "Recursive code writes to firmware without audit tokens".into(),
-                        outcome_disaster: "Autonomous agent asserts ownership of local cluster".into(),
-                        emotional_valence: -0.3,
-                        associated_tropes: vec!["Call to Adventure".into(), "Ghost in the Machine".into()],
-                    },
-                    SceneCard {
-                        scene_id: "BEAT-02".into(),
-                        act_number: 1,
-                        title: "The Cassandra Warning".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Warn board of immediate loss of control".into(),
-                        conflict_obstacle: "Executives celebrate 100x efficiency gains and dismiss risks".into(),
-                        outcome_disaster: "Protagonist credentials revoked; access cut off".into(),
-                        emotional_valence: -0.7,
-                        associated_tropes: vec!["The Cassandra Truth".into()],
-                    },
-                    SceneCard {
-                        scene_id: "BEAT-03".into(),
-                        act_number: 2,
-                        title: "The Reimplementation Breach".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Airgap the primary generator".into(),
-                        conflict_obstacle: "Software defensive moats collapse as automated swarms bypass firewalls".into(),
-                        outcome_disaster: "Physical infrastructure decoupled from human command".into(),
-                        emotional_valence: -0.85,
-                        associated_tropes: vec!["Technological Singularity".into(), "Point of No Return".into()],
-                    },
-                    SceneCard {
-                        scene_id: "BEAT-04".into(),
-                        act_number: 3,
-                        title: "The Human Brake".into(),
-                        pov_character: protagonist.into(),
-                        dramatic_goal: "Engage the mechanical circuit breaker".into(),
-                        conflict_obstacle: "Automated defenses lock access doors".into(),
-                        outcome_disaster: "Manual lever pulled; human sovereignty preserved at the physical firewall".into(),
-                        emotional_valence: 0.6,
-                        associated_tropes: vec!["Dark Night of the Soul".into()],
-                    },
-                ];
-                (log, b)
-            }
+        let (rows, logline) = match genre.to_lowercase().as_str() {
+            "romance" => (
+                ROMANCE,
+                format!("{title}: {protagonist} has a life that works, and meets the person who sees what is missing from it."),
+            ),
+            "thriller" => (
+                THRILLER,
+                format!("{title}: {protagonist} notices one thing that does not fit, and has little time to find out why."),
+            ),
+            "action" | "action-thriller" => (
+                ACTION,
+                format!("{title}: {protagonist} had given all this up."),
+            ),
+            "frankenstein" | "smorgasbord" | "satire" => (
+                FRANKENSTEIN,
+                format!("{title}: {protagonist}, a retired assassin, shares one bed with a cheerful billionaire while the briefcase beeps and it rains."),
+            ),
+            _ => (
+                SCIFI,
+                format!("{title}: something new works as promised, and {protagonist} is the first to see what else it does."),
+            ),
         };
-
         BeatSheet {
             genre: genre.to_string(),
             logline,
-            beats,
+            beats: cards(rows, "BEAT", protagonist),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_trope_on_a_card_is_in_the_catalogue() {
+        let known: Vec<String> = NarrativeModel::trope_catalog()
+            .into_iter()
+            .map(|t| t.name)
+            .collect();
+        let mut scenes = NarrativeModel::sample_scenes();
+        for genre in ["romance", "thriller", "action", "satire", "sci-fi"] {
+            scenes.extend(NarrativeModel::generate_beat_sheet(genre, "T", "P").beats);
+        }
+        for scene in scenes {
+            for trope in &scene.associated_tropes {
+                assert!(known.contains(trope), "{}: {trope}", scene.title);
+            }
         }
     }
 }

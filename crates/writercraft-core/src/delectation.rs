@@ -1,9 +1,11 @@
-//! WriterCraft Literary Delectations & Craft Library
+//! The essays on craft, built into the program so that they can be read offline.
 //!
-//! Provides in-app access to deep essays, rhetorical treatises, trope catalogs,
-//! and publishing economics for the writer and reader's delectation.
+//! The texts live in `docs/essays/`. Length and reading time are counted from the text.
 
 use serde::{Deserialize, Serialize};
+
+/// Words a minute for an unhurried reader.
+const READING_SPEED: usize = 220;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct CraftEssayInfo {
@@ -42,64 +44,74 @@ impl CraftEssay {
     }
 }
 
-pub static ESSAY_DIALECTIC: &str = include_str!("../../../docs/WRITER_AND_AI_DIALECTIC.md");
-pub static ESSAY_CANON: &str = include_str!("../../../docs/THE_CLASSICAL_CANON.md");
-pub static ESSAY_TROPES: &str = include_str!("../../../docs/TROPE_SMORGASBORD.md");
-pub static ESSAY_PUBLISHING: &str = include_str!("../../../docs/PUBLISHING_AVENUES.md");
-pub static ESSAY_FRONTIER: &str = include_str!("../../../docs/THE_SPECULATIVE_FRONTIER.md");
+fn essay(
+    slug: &'static str,
+    title: &'static str,
+    subtitle: &'static str,
+    category: &'static str,
+    abstract_text: &'static str,
+    content_markdown: &'static str,
+) -> CraftEssay {
+    let word_count = content_markdown.split_whitespace().count();
+    CraftEssay {
+        slug,
+        title,
+        subtitle,
+        category,
+        reading_time_mins: word_count.div_ceil(READING_SPEED),
+        word_count,
+        abstract_text,
+        content_markdown,
+    }
+}
 
 pub fn all_essays() -> Vec<CraftEssay> {
     vec![
-        CraftEssay {
-            slug: "dialectic",
-            title: "The Writer & His AI Companion",
-            subtitle: "Dialectic, Rhetoric, and the Anti-Claude-ese Cribsheet",
-            category: "Dialectic & AI Craft",
-            reading_time_mins: 8,
-            word_count: count_words(ESSAY_DIALECTIC),
-            abstract_text: "Explores the asymmetric dialectic between writer and machine, cataloging 35+ Claude-ese tells ('loadbearing', 'delve', 'tapestry'), classical rhetoric subversion, and a 20-antipattern human correction matrix.",
-            content_markdown: ESSAY_DIALECTIC,
-        },
-        CraftEssay {
-            slug: "canon",
-            title: "What Makes Classics Classics?",
-            subtitle: "Dickens, Dostoevsky, and the Brontës: Polyphony, Guilt, and Civilizational Seismology",
-            category: "Literary Canon",
-            reading_time_mins: 9,
-            word_count: count_words(ESSAY_CANON),
-            abstract_text: "Examines why Dickens, Dostoevsky, and the Brontës survived the meat-grinder of history while peers faded: Bakhtinian polyphony, grotesque particularity, unpayable moral debts, psychobabble with iron discipline, and historical cataclysms.",
-            content_markdown: ESSAY_CANON,
-        },
-        CraftEssay {
-            slug: "frontier",
-            title: "The Speculative Frontier & The RSI Novel",
-            subtitle: "Hard Sci-Fi Classics (Gibson, Stephenson, Egan), Banksian Minds, and the Post-AI Hiatus",
-            category: "Speculative Canon & RSI",
-            reading_time_mins: 12,
-            word_count: count_words(ESSAY_FRONTIER),
-            abstract_text: "Analyzes the sci-fi hiatus as writers digest the AI tsunami, the exhaustion of post-AI dystopia, how Iain M. Banks bypassed the superior-mind paradox in The Culture, and what the Great LLM and Recursive Self-Improvement novel requires.",
-            content_markdown: ESSAY_FRONTIER,
-        },
-        CraftEssay {
-            slug: "tropes",
-            title: "The Cliché Motherlode & Trope Smorgasbord",
-            subtitle: "Romance, Sci-Fi, Thrillers, and the Frankenstein Smorgasbord Scaffold",
-            category: "Trope Mechanics & Satire",
-            reading_time_mins: 10,
-            word_count: count_words(ESSAY_TROPES),
-            abstract_text: "A tongue-in-cheek anatomy of commercial tropes across Romance, Sci-Fi, Action/Thrillers, and Prestige Gloom, featuring the Frankenstein Smorgasbord Scaffold and the Golden Ratio of Fiction.",
-            content_markdown: ESSAY_TROPES,
-        },
-        CraftEssay {
-            slug: "publishing",
-            title: "Publishing Avenues & The Cautionary Tale",
-            subtitle: "The Coral Hart Paradox: 370 Books in a Year vs. Durable Backlist Craft",
-            category: "Publishing Economics",
-            reading_time_mins: 11,
-            word_count: count_words(ESSAY_PUBLISHING),
-            abstract_text: "Compares 4 modern publishing models (KDP Select, Wide/IngramSpark, Serial/Ream, Academic/Leanpub), dissecting the South African 370-book-a-year case study as an abschreckendes Beispiel against durable backlist architecture.",
-            content_markdown: ESSAY_PUBLISHING,
-        },
+        essay(
+            "dialectic",
+            "Writing with a machine in the room",
+            "Where the gulls come from, and twenty things to look for",
+            "Working with models",
+            "Why a language model writes the likely sentence, how to see that in your own pages, \
+             and which jobs you can still hand over.",
+            include_str!("../../../docs/essays/writing-with-a-machine.md"),
+        ),
+        essay(
+            "canon",
+            "Why some books last",
+            "Dostoevsky, Dickens and the Brontë sisters at work",
+            "Reading the classics",
+            "They wrote fast and for money, like their forgotten rivals. What they did \
+             differently, what was luck, and four things to try.",
+            include_str!("../../../docs/essays/why-some-books-last.md"),
+        ),
+        essay(
+            "frontier",
+            "Writing minds larger than ours",
+            "Gibson, Stephenson, Egan, Banks, and the novel nobody has written",
+            "Science fiction",
+            "You cannot think a better thought than you can think. The ways round this that have \
+             worked, and where a novel of self-improvement could find its second act.",
+            include_str!("../../../docs/essays/minds-larger-than-ours.md"),
+        ),
+        essay(
+            "tropes",
+            "A field guide to clichés",
+            "One bed, two wires and a dead gull",
+            "Tropes and satire",
+            "Four genres teased, with a note on what each device is for, and all of them bolted \
+             together into one terrible book.",
+            include_str!("../../../docs/essays/a-field-guide-to-cliches.md"),
+        ),
+        essay(
+            "publishing",
+            "Ways to publish",
+            "And one to think twice about",
+            "Publishing",
+            "Amazon, going wide, serials, scholarly presses: what each asks and gives, what you \
+             must disclose, and some arithmetic on two hundred novels a year.",
+            include_str!("../../../docs/essays/ways-to-publish.md"),
+        ),
     ]
 }
 
@@ -114,6 +126,32 @@ pub fn list_essay_infos() -> Vec<CraftEssayInfo> {
     all_essays().into_iter().map(|e| e.to_info()).collect()
 }
 
-fn count_words(text: &str) -> usize {
-    text.split_whitespace().count()
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::revision::{revise, FindingKind};
+
+    /// The essays warn against stock phrases, so outside examples they should have none.
+    #[test]
+    fn the_essays_follow_their_own_advice() {
+        for e in all_essays() {
+            assert!(
+                !e.content_markdown
+                    .contains(['\u{2013}', '\u{2014}', '\u{201C}', '\u{2019}']),
+                "{}: typographic dash or quote",
+                e.slug
+            );
+            if e.slug == "dialectic" {
+                continue; // It quotes them.
+            }
+            let stock = revise(e.content_markdown)
+                .findings
+                .iter()
+                .filter(|f| {
+                    f.kind == FindingKind::StockPhrase && f.text.to_lowercase() != "sovereign"
+                })
+                .count();
+            assert_eq!(stock, 0, "{}", e.slug);
+        }
+    }
 }

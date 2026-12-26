@@ -24,7 +24,7 @@ fn test_writercraft_scenes_and_arc() {
 fn test_beat_sheet_generation() {
     let mut engine = WriterEngine::new();
 
-    // Test Romance generator (Coral Hart / KDP style)
+    // Test Romance generator
     let romance_sheet = engine.generate_beats("Romance", "Tethered Hearts", "Lady Genevieve");
     assert_eq!(romance_sheet.genre, "Romance");
     assert_eq!(romance_sheet.beats.len(), 6);
@@ -336,7 +336,9 @@ fn test_craft_delectations_catalog_and_essays() {
     // Specific thematic verifications
     let dialectic = engine.get_craft_essay("dialectic").unwrap();
     assert!(dialectic.content_markdown.contains("loadbearing"));
-    assert!(dialectic.content_markdown.contains("Anti-Pattern"));
+    assert!(dialectic
+        .content_markdown
+        .contains("Twenty things to look for"));
 
     let canon = engine.get_craft_essay("canon").unwrap();
     assert!(canon.content_markdown.contains("Dostoevsky"));
