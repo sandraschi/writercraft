@@ -20,7 +20,7 @@ use crate::{help_center, style};
 use craft_biz_ui::help::HelpState;
 use craft_biz_ui::markdown::MarkdownCache;
 use craft_biz_ui::menu::{self, Menu};
-use craft_biz_ui::skins::{skin_settings_card, SkinId, SkinState};
+use craft_biz_ui::skins::{SkinId, SkinState};
 use craft_biz_ui::theme;
 use eframe::egui::{self, Event, Key, Modifiers, ViewportCommand};
 use std::path::PathBuf;
@@ -457,8 +457,21 @@ impl App {
                         });
                     ui.add(egui::Slider::new(&mut s.prose_size, 12.0..=36.0).text("size"));
                 });
-                ui.add_space(8.0);
-                skin_settings_card(ui, &mut self.skins);
+                // Not the shared kit's card: it also offers backdrops, which nothing here paints.
+                ui.horizontal(|ui| {
+                    ui.label("Theme");
+                    let mut skin = self.skins.skin;
+                    egui::ComboBox::from_id_salt("theme")
+                        .selected_text(skin.label())
+                        .show_ui(ui, |ui| {
+                            for id in SkinId::ALL {
+                                ui.selectable_value(&mut skin, id, id.label());
+                            }
+                        });
+                    if skin != self.skins.skin {
+                        self.skins.select(skin);
+                    }
+                });
                 ui.add_space(8.0);
                 ui.label(style::dim(
                     &self.sh.p,

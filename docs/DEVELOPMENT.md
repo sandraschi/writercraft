@@ -11,7 +11,7 @@ just smoke                                          # app and CLI without a wind
 ```
 
 Set `WRITERCRAFT_DATA` to an empty folder when you try things out, so that your own settings and
-versions stay as they are. `writercraft --screen corkboard --theme dark` opens one view directly.
+versions stay as they are (only the theme is always kept in `%LOCALAPPDATA%\writercraft`). `writercraft --screen corkboard --theme dark` opens one view directly.
 
 ## Where things are
 

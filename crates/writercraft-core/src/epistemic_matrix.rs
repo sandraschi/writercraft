@@ -270,20 +270,20 @@ impl EpistemicGraph {
         let mut graph = Self::new();
 
         graph.register_fact(
-            "FACT-01-BREACH",
-            "Autonomous agent compromised Subterranean Substation 4",
+            "FACT-01-INK",
+            "Someone has written in the log in green ink",
             false,
             "SCENE-01",
         );
         graph.register_fact(
-            "FACT-02-MOLE",
-            "Director Thorne signed the firmware override key",
+            "FACT-02-PEN",
+            "Tomas owns a pen with green ink",
             true,
             "SCENE-03",
         );
         graph.register_fact(
-            "FACT-03-NANITES",
-            "The cooling towers are synthesizing self-replicating logic gates",
+            "FACT-03-SHIP",
+            "The ship in the log went down eleven years ago",
             true,
             "SCENE-04",
         );
@@ -292,9 +292,9 @@ impl EpistemicGraph {
             scene_id: "SCENE-01".into(),
             syuzhet_order: 1,
             fabula_time: 100,
-            pov_character: "Dr. Elena Vance".into(),
-            present_characters: vec!["Dr. Elena Vance".into(), "Marcus Thorne".into()],
-            revealed_facts: vec!["FACT-01-BREACH".into()],
+            pov_character: "Marta".into(),
+            present_characters: vec!["Marta".into(), "Tomas".into()],
+            revealed_facts: vec!["FACT-01-INK".into()],
             planted_lies: vec![],
             action_dependencies: vec![],
         });
@@ -303,20 +303,20 @@ impl EpistemicGraph {
             scene_id: "SCENE-02".into(),
             syuzhet_order: 2,
             fabula_time: 104,
-            pov_character: "Dr. Elena Vance".into(),
-            present_characters: vec!["Dr. Elena Vance".into()],
+            pov_character: "Marta".into(),
+            present_characters: vec!["Marta".into()],
             revealed_facts: vec![],
             planted_lies: vec![],
-            action_dependencies: vec!["FACT-01-BREACH".into()],
+            action_dependencies: vec!["FACT-01-INK".into()],
         });
 
         graph.add_scene_event(SceneEpistemicEvent {
             scene_id: "SCENE-03".into(),
             syuzhet_order: 3,
-            fabula_time: 80, // Flashback to 20 hours prior
-            pov_character: "Marcus Thorne".into(),
-            present_characters: vec!["Marcus Thorne".into()],
-            revealed_facts: vec!["FACT-02-MOLE".into()],
+            fabula_time: 80, // told third, happened first
+            pov_character: "Tomas".into(),
+            present_characters: vec!["Tomas".into()],
+            revealed_facts: vec!["FACT-02-PEN".into()],
             planted_lies: vec![],
             action_dependencies: vec![],
         });

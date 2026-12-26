@@ -417,27 +417,27 @@ fn test_epistemic_knowledge_matrix() {
         "SCENE-03 (fabula 80 after scene 104) must be tagged as a flashback"
     );
 
-    // 3. Deliberately inject a plot-hole: Elena Vance acts in Scene 4 on a secret she does not know
+    // 3. Deliberately inject a plot-hole: Marta acts in Scene 4 on a secret she does not know
     graph.add_scene_event(writercraft_core::epistemic_matrix::SceneEpistemicEvent {
         scene_id: "SCENE-04".into(),
         syuzhet_order: 4,
         fabula_time: 110,
-        pov_character: "Dr. Elena Vance".into(),
-        present_characters: vec!["Dr. Elena Vance".into()],
+        pov_character: "Marta".into(),
+        present_characters: vec!["Marta".into()],
         revealed_facts: vec![],
         planted_lies: vec![],
-        action_dependencies: vec!["FACT-03-NANITES".into()], // Elena was never told about nanites!
+        action_dependencies: vec!["FACT-03-SHIP".into()], // nobody has told her about the ship
     });
 
     let new_anomalies = engine.validate_epistemic_graph(&graph);
     let leak_found = new_anomalies.iter().any(|a| {
-        a.character == "Dr. Elena Vance"
-            && a.fact_id == "FACT-03-NANITES"
+        a.character == "Marta"
+            && a.fact_id == "FACT-03-SHIP"
             && a.issue_type == "PrematureKnowledgeLeak"
     });
     assert!(
         leak_found,
-        "Must detect PrematureKnowledgeLeak for Dr. Elena Vance in SCENE-04"
+        "Must detect PrematureKnowledgeLeak for Marta in SCENE-04"
     );
 
     // 4. She learns it in a flashback that is told later: earlier in story time, so no hole.
@@ -445,9 +445,9 @@ fn test_epistemic_knowledge_matrix() {
         scene_id: "SCENE-05".into(),
         syuzhet_order: 5,
         fabula_time: 90,
-        pov_character: "Dr. Elena Vance".into(),
-        present_characters: vec!["Dr. Elena Vance".into()],
-        revealed_facts: vec!["FACT-03-NANITES".into()],
+        pov_character: "Marta".into(),
+        present_characters: vec!["Marta".into()],
+        revealed_facts: vec!["FACT-03-SHIP".into()],
         planted_lies: vec![],
         action_dependencies: vec![],
     });

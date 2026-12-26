@@ -208,6 +208,14 @@ fn the_palette_finds_and_runs_a_command() {
 }
 
 #[test]
+fn preferences_offer_only_what_the_program_does() {
+    let mut h = window(None, View::Desk);
+    act(&mut h, "edit.preferences");
+    h.get_by_label("Theme");
+    assert!(h.query_by_label_contains("ackdrop").is_none());
+}
+
+#[test]
 fn every_menu_command_is_known() {
     let dir = project();
     let mut h = window(Some(&dir), View::Desk);
