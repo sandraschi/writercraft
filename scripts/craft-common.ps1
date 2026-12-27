@@ -102,9 +102,31 @@ function Invoke-CraftBuild {
     if ($Release) { $flags += '--release' }
     $flags += @('-p', $Package, '--bin', $Bin)
     $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    & cargo @flags | Out-Host
-    $code = $LASTEXITCODE
-    $ErrorActionPreference = $prev
+    $prevEncoded = $env:CARGO_ENCODED_RUSTFLAGS
+    if ($Release) {
+        $sep = [string][char]0x1f
+        $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
+        $rustupHome = if ($env:RUSTUP_HOME) { $env:RUSTUP_HOME } else { Join-Path $env:USERPROFILE '.rustup' }
+        $repoDir = (Get-Location).Path
+        $remaps = @(
+            "--remap-path-prefix=$($env:USERPROFILE)=/home",
+            "--remap-path-prefix=$cargoHome=/cargo",
+            "--remap-path-prefix=$rustupHome=/rustup",
+            "--remap-path-prefix=$repoDir=/src"
+        )
+        if ($prevEncoded) {
+            $env:CARGO_ENCODED_RUSTFLAGS = $prevEncoded + $sep + ($remaps -join $sep)
+        } else {
+            $env:CARGO_ENCODED_RUSTFLAGS = $remaps -join $sep
+        }
+    }
+    try {
+        & cargo @flags | Out-Host
+        $code = $LASTEXITCODE
+    } finally {
+        $env:CARGO_ENCODED_RUSTFLAGS = $prevEncoded
+        $ErrorActionPreference = $prev
+    }
     return $code
 }
 

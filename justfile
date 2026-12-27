@@ -27,3 +27,7 @@ smoke:
 # Build and stage dist/. Nothing is published.
 release-dry:
     powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release.ps1
+
+# Authenticode-sign the staged executables and installer in dist/.
+sign-release:
+    powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sign-release.ps1

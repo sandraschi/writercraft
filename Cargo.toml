@@ -38,3 +38,6 @@ expect_used = "deny"
 panic = "deny"
 unimplemented = "deny"
 todo = "deny"
+
+[profile.release]
+strip = "symbols"
