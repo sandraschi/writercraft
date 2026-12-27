@@ -12,7 +12,6 @@ pub mod epistemic_matrix;
 pub mod fleet_book;
 pub mod fleet_harmonizer;
 pub mod fountain;
-pub mod i18n;
 pub mod idiolect;
 pub mod manuscript;
 pub mod readability;

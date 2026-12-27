@@ -207,6 +207,9 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Print the application command catalog as JSON
+    #[command(name = "commands")]
+    CommandCatalog,
 }
 
 fn print<T: serde::Serialize>(value: &T) -> Fallible<()> {
@@ -471,6 +474,75 @@ fn run(cli: Cli) -> Fallible<()> {
                     report.unique_words
                 );
             }
+        }
+        Commands::CommandCatalog => {
+            const COMMANDS: &[(&str, &str)] = &[
+                ("file.new", "New project..."),
+                ("file.open", "Open project folder..."),
+                ("file.sample", "Open the sample project"),
+                ("file.save", "Save chapter"),
+                ("file.save_all", "Save all chapters"),
+                ("file.export", "Export manuscript..."),
+                ("file.reveal", "Show folder in Explorer"),
+                ("file.close", "Close project"),
+                ("file.quit", "Quit"),
+                ("recent.clear", "Clear this list"),
+                ("edit.undo", "Undo"),
+                ("edit.redo", "Redo"),
+                ("edit.cut", "Cut"),
+                ("edit.copy", "Copy"),
+                ("edit.paste", "Paste"),
+                ("edit.all", "Select all"),
+                ("edit.find", "Find and replace..."),
+                ("edit.preferences", "Preferences..."),
+                ("view.zoom_in", "Zoom in"),
+                ("view.zoom_out", "Zoom out"),
+                ("view.zoom_reset", "Reset zoom"),
+                ("view.focus", "Only the text"),
+                ("view.marks", "Marks in the text"),
+                ("view.tabs", "Tab bar"),
+                ("view.status", "Status bar"),
+                ("view.larger", "Larger text"),
+                ("view.smaller", "Smaller text"),
+                ("view.daylight", "Switch light and dark"),
+                ("view.reset", "Reset the layout"),
+                ("write.chapter", "Add chapter..."),
+                ("write.next", "Next finding"),
+                ("write.previous", "Previous finding"),
+                ("pane.revise", "Revise"),
+                ("pane.draft", "Next chapter and research"),
+                ("pane.words", "Word frequency"),
+                ("pane.versions", "Earlier versions"),
+                ("beats.romance", "Romance"),
+                ("beats.thriller", "Thriller"),
+                ("beats.action", "Action"),
+                ("beats.scifi", "Science fiction"),
+                ("beats.frankenstein", "All tropes at once"),
+                ("write.stage", "Stage a blog post in the outbox"),
+                ("go.desk", "Desk"),
+                ("go.corkboard", "Corkboard"),
+                ("go.screenplay", "Screenplay"),
+                ("go.sources", "Sources"),
+                ("go.books", "Books"),
+                ("go.calibre", "Calibre"),
+                ("go.essays", "Essays"),
+                ("help.welcome", "Welcome screen"),
+                ("help.palette", "Command palette..."),
+                ("help.shortcuts", "Keyboard shortcuts..."),
+                ("help.start", "Getting started..."),
+                ("help.usage", "Usage (GUI, CLI & MCP)..."),
+                ("help.tips", "Tips & tricks..."),
+                ("help.pitfalls", "Common pitfalls & safety..."),
+                ("help.planned", "Planned extensions..."),
+                ("help.docs", "Project files & docs..."),
+                ("help.licenses", "Licenses & notices..."),
+                ("help.about", "About WriterCraft"),
+            ];
+            let rows: Vec<_> = COMMANDS
+                .iter()
+                .map(|(id, label)| serde_json::json!({ "id": id, "label": label }))
+                .collect();
+            print(&serde_json::json!({ "commands": rows }))?;
         }
     }
     Ok(())

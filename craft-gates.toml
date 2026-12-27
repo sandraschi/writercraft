@@ -4,3 +4,4 @@ crate_ui = "writercraft-app"
 locales_offered = ["en"]
 key_model = "english"
 coverage_floor = 80
+cli_commands = "cargo run -q -p writercraft-app --bin writercraft-cli -- commands"

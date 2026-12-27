@@ -1,0 +1,68 @@
+# English catalog for WriterCraft.
+# Columns, separated by TAB: marker (@id or @plural), key, English text.
+# Command ids match docs/commands.md and writercraft-cli commands.
+@id	file.new	New project...
+@id	file.open	Open project folder...
+@id	file.sample	Open the sample project
+@id	file.save	Save chapter
+@id	file.save_all	Save all chapters
+@id	file.export	Export manuscript...
+@id	file.reveal	Show folder in Explorer
+@id	file.close	Close project
+@id	file.quit	Quit
+@id	recent.clear	Clear this list
+@id	edit.undo	Undo
+@id	edit.redo	Redo
+@id	edit.cut	Cut
+@id	edit.copy	Copy
+@id	edit.paste	Paste
+@id	edit.all	Select all
+@id	edit.find	Find and replace...
+@id	edit.preferences	Preferences...
+@id	view.zoom_in	Zoom in
+@id	view.zoom_out	Zoom out
+@id	view.zoom_reset	Reset zoom
+@id	view.focus	Only the text
+@id	view.marks	Marks in the text
+@id	view.tabs	Tab bar
+@id	view.status	Status bar
+@id	view.larger	Larger text
+@id	view.smaller	Smaller text
+@id	view.daylight	Switch light and dark
+@id	view.reset	Reset the layout
+@id	write.chapter	Add chapter...
+@id	write.next	Next finding
+@id	write.previous	Previous finding
+@id	pane.revise	Revise
+@id	pane.draft	Next chapter and research
+@id	pane.words	Word frequency
+@id	pane.versions	Earlier versions
+@id	beats.romance	Romance
+@id	beats.thriller	Thriller
+@id	beats.action	Action
+@id	beats.scifi	Science fiction
+@id	beats.frankenstein	All tropes at once
+@id	write.stage	Stage a blog post in the outbox
+@id	go.desk	Desk
+@id	go.corkboard	Corkboard
+@id	go.screenplay	Screenplay
+@id	go.sources	Sources
+@id	go.books	Books
+@id	go.calibre	Calibre
+@id	go.essays	Essays
+@id	help.welcome	Welcome screen
+@id	help.palette	Command palette...
+@id	help.shortcuts	Keyboard shortcuts...
+@id	help.start	Getting started...
+@id	help.usage	Usage (GUI, CLI & MCP)...
+@id	help.tips	Tips & tricks...
+@id	help.pitfalls	Common pitfalls & safety...
+@id	help.planned	Planned extensions...
+@id	help.docs	Project files & docs...
+@id	help.licenses	Licenses & notices...
+@id	help.about	About WriterCraft
+@plural	{n} word|{n} words	{n} word|{n} words
+@plural	{n} chapter|{n} chapters	{n} chapter|{n} chapters
+@plural	{n} scene|{n} scenes	{n} scene|{n} scenes
+@plural	{n} fact|{n} facts	{n} fact|{n} facts
+@plural	{n} character|{n} characters	{n} character|{n} characters
