@@ -1,15 +1,13 @@
 # Gaps
 
-What WriterCraft does not do, or does and has not been checked. Last gone through on 2026-12-26.
+What WriterCraft does not do, or does and has not been checked. Last gone through on 2026-12-27.
 
 ## Missing
 
 | Gap | What happens today |
 |---|---|
-| PDF, EPUB and Shunn layout | Export writes HTML, Markdown and Typst. Convert those with Typst or Calibre |
-| Interface in other languages | English only. `just gates` therefore fails its `i18n` and `commands` checks: there is no `i18n/en.tsv` and no command catalogue. The other checks pass. `writercraft-core/src/i18n.rs` holds an older table of labels in several languages; the window does not use it, and it names functions that no longer exist |
+| Interface in other languages | English only (`en` offered), with `i18n/en.tsv`, `i18n/en-XA.tsv`, `i18n/ar-XB.tsv`, `docs/commands.md`, and `writercraft-cli commands` in place (`just gates` passes all 6 checks). Adding German or other offered locales requires translated TSV rows and `docs/i18n.md` |
 | Revision rules for other languages | Word lists and readability formulas are for English. Counts and rhythm work anywhere |
-| Editor for "Who knows what" | The window reads a JSON story file and can save the sample as a pattern |
 | Splitting and joining chapters | Cut and paste, or a file manager |
 | Writing sprints, words per day | Only the words added since opening are shown |
 | Scene cards tied to chapters | Cards and chapters live in the same project but do not know each other |
