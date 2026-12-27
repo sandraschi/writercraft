@@ -416,22 +416,36 @@ impl Project {
         Ok(out)
     }
 
-    /// Writes the manuscript as `.html`, `.md` or `.typ`, whichever the file name ends in.
+    /// Writes the manuscript as `.html`, `.shunn.html`, `.rtf`, `.epub`, `.pdf`, `.md` or `.typ`,
+    /// whichever the file name ends in.
     pub fn export(&self, out: &Path) -> Result<()> {
         let (title, author) = (&self.meta.title, &self.meta.author);
         let text = self.manuscript()?;
-        let written = match out.extension().and_then(|e| e.to_str()) {
-            Some("html") => crate::manuscript::to_html(title, author, &text),
+        let lower_name = out
+            .file_name()
+            .and_then(|n| n.to_str())
+            .map(str::to_ascii_lowercase)
+            .unwrap_or_default();
+        if lower_name.ends_with(".shunn.html") {
+            let html = crate::export::to_shunn_html(title, author, &text);
+            return write_atomic(out, html.as_bytes());
+        }
+        let bytes: Vec<u8> = match out.extension().and_then(|e| e.to_str()) {
+            Some("html") => crate::manuscript::to_html(title, author, &text).into_bytes(),
+            Some("rtf") => crate::export::to_shunn_rtf(title, author, &text).into_bytes(),
+            Some("epub") => crate::export::to_epub(title, author, &text),
+            Some("pdf") => crate::export::to_pdf(title, author, &text),
             Some("typ") => crate::scholar::ScholarAuditor::export_to_typst(
                 title,
                 &[author.as_str()],
                 "",
                 &text,
-            ),
-            Some("md") => text,
+            )
+            .into_bytes(),
+            Some("md") => text.into_bytes(),
             _ => return Err(DeskError::Format),
         };
-        write_atomic(out, written.as_bytes())
+        write_atomic(out, &bytes)
     }
 }
 

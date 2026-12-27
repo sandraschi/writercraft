@@ -63,7 +63,7 @@ enum Commands {
     },
     /// List the chapters of a project with their word counts
     Project { dir: PathBuf },
-    /// Write a project as one file; the ending decides the format (.html, .md, .typ)
+    /// Write a project as one file; the ending decides the format (.pdf, .epub, .rtf, .html, .shunn.html, .md, .typ)
     Export { dir: PathBuf, out: PathBuf },
     /// List the scene cards of a project
     Scenes {

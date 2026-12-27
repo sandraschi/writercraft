@@ -238,8 +238,11 @@ impl App {
         };
         let name = writercraft_core::desk::slug(&project.meta.title);
         let Some(path) = rfd::FileDialog::new()
-            .set_file_name(format!("{name}.html"))
-            .add_filter("Web page", &["html"])
+            .set_file_name(format!("{name}.pdf"))
+            .add_filter("PDF manuscript", &["pdf"])
+            .add_filter("EPUB 3 e-book", &["epub"])
+            .add_filter("Shunn manuscript (RTF)", &["rtf"])
+            .add_filter("Web page / Shunn HTML", &["html"])
             .add_filter("Typst", &["typ"])
             .add_filter("Markdown", &["md"])
             .save_file()
