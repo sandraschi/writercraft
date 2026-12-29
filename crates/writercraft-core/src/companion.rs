@@ -24,6 +24,12 @@ pub struct ChapterDraftRequest {
     pub target_word_count: usize,
     /// Claims of the previous chapter that still need a source.
     pub open_claims: Vec<String>,
+    /// The chapter to write. Empty: the next one, which has no title yet.
+    pub chapter_title: String,
+    /// The end of what that chapter already says, when the text should go on from there.
+    pub written_so_far: String,
+    /// The writer's scene cards, one line each.
+    pub scene_cards: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -59,14 +65,120 @@ fn points(req: &ChapterDraftRequest) -> Vec<&str> {
         .collect()
 }
 
+/// The last paragraphs of a chapter, whole, with at most `words` words but at least one paragraph.
+pub fn ending(text: &str, words: usize) -> String {
+    let text = text.replace("\r\n", "\n");
+    let mut kept = Vec::new();
+    let mut count = 0;
+    let prose = |p: &&str| !Prose::read(p).words.is_empty();
+    for paragraph in text.rsplit("\n\n").map(str::trim).filter(prose) {
+        count += paragraph.split_whitespace().count();
+        if count > words && !kept.is_empty() {
+            break;
+        }
+        kept.push(paragraph);
+    }
+    kept.reverse();
+    kept.join("\n\n")
+}
+
+/// Where the chapter stands in the book, and what the writer has planned.
+fn context(req: &ChapterDraftRequest) -> String {
+    let mut p = String::new();
+    if !req.preceding_chapter_title.trim().is_empty() {
+        p.push_str(&format!(
+            " It follows the chapter \"{}\", which ends:\n\n{}",
+            req.preceding_chapter_title,
+            req.ending_excerpt.trim()
+        ));
+    }
+    p.push('\n');
+    if !req.written_so_far.trim().is_empty() {
+        p.push_str(&format!(
+            "\nThe chapter so far ends:\n\n{}\n",
+            req.written_so_far.trim()
+        ));
+    }
+    if !req.scene_cards.is_empty() {
+        p.push_str("\nThe writer's scene cards for the book. Use what fits here:\n");
+        for card in &req.scene_cards {
+            p.push_str(&format!("- {card}\n"));
+        }
+    }
+    p
+}
+
+/// Asks a model for three directions the chapter could take. Read the answer with [`read_ideas`].
+pub fn ideas_prompt(req: &ChapterDraftRequest) -> String {
+    let chapter = if req.chapter_title.is_empty() {
+        "the next chapter".to_string()
+    } else {
+        format!("the chapter \"{}\"", req.chapter_title)
+    };
+    let mut p = format!(
+        "A writer is stuck on {chapter} of \"{}\".{}",
+        req.book_title,
+        context(req)
+    );
+    let points = points(req);
+    if !points.is_empty() {
+        p.push_str("\nThe writer already wants this in it:\n");
+        for point in points {
+            p.push_str(&format!("- {point}\n"));
+        }
+    }
+    if !req.thesis.trim().is_empty() {
+        p.push_str(&format!("\nIt is about: {}\n", req.thesis.trim()));
+    }
+    if !req.tone.trim().is_empty() {
+        p.push_str(&format!("\nMood: {}\n", req.tone.trim()));
+    }
+    p.push_str(
+        "\nSuggest three things that could happen in it, each leading the story somewhere else.\n\
+         Rules:\n\
+         - Say who does what, what goes wrong, and what it costs them. No themes, no questions.\n\
+         - Use the people, places and objects above. Do not undo what has happened.\n\
+         - One or two full sentences each, in plain words, 40 at most. Hint at a cruelty rather than \
+         describe it.\n\
+         - Return a numbered list, 1. to 3., and nothing else.\n",
+    );
+    p
+}
+
+/// The entries of a numbered list, without numbers and emphasis. Empty if there is no list.
+pub fn read_ideas(answer: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut open = false;
+    for line in answer.lines().map(str::trim) {
+        let text = line.trim_start_matches(|c: char| c.is_ascii_digit());
+        let entry = (text.len() < line.len())
+            .then(|| text.strip_prefix(['.', ')']))
+            .flatten();
+        if let Some(entry) = entry {
+            out.push(entry.replace("**", "").trim().to_string());
+            open = true;
+        } else if line.is_empty() {
+            open = false;
+        } else if let (true, Some(last)) = (open, out.last_mut()) {
+            last.push(' ');
+            last.push_str(&line.replace("**", ""));
+        }
+    }
+    out.retain(|idea| !idea.is_empty());
+    out
+}
+
 /// The prompt for a model. It carries only what the writer supplied.
 pub fn drafting_prompt(req: &ChapterDraftRequest) -> String {
-    let mut p = format!(
-        "Write the next chapter of \"{}\". It follows the chapter \"{}\", which ends:\n\n{}\n",
-        req.book_title,
-        req.preceding_chapter_title,
-        req.ending_excerpt.trim()
-    );
+    let (book, title) = (&req.book_title, &req.chapter_title);
+    let mut p = if title.is_empty() {
+        format!("Write the next chapter of \"{book}\".")
+    } else if req.written_so_far.trim().is_empty() {
+        format!("Write the chapter \"{title}\" of \"{book}\".")
+    } else {
+        format!("Go on with the chapter \"{title}\" of \"{book}\". Do not repeat what is there.")
+    };
+    p.push_str(&context(req));
     if !req.thesis.trim().is_empty() {
         p.push_str(&format!(
             "\nWhat the chapter is about: {}\n",
@@ -81,7 +193,10 @@ pub fn drafting_prompt(req: &ChapterDraftRequest) -> String {
         }
     }
     if !req.tone.trim().is_empty() {
-        p.push_str(&format!("\nTone: {}\n", req.tone.trim()));
+        p.push_str(&format!(
+            "\nMood and tone: {}. Let it show in what people notice and do; do not name it.\n",
+            req.tone.trim().trim_end_matches('.')
+        ));
     }
     if req.target_word_count > 0 {
         p.push_str(&format!("Length: about {} words.\n", req.target_word_count));
@@ -95,9 +210,13 @@ pub fn drafting_prompt(req: &ChapterDraftRequest) -> String {
          - Plain words. No \"not X, but Y\", no lists of three by habit, no closing summary.\n\
          - Avoid delve, tapestry, testament to, pivotal, seamless and phrases like them.\n\
          - Mix sentences of four words with sentences of thirty. Join actions that belong together \
-         in one sentence. Do not begin more than two sentences in a row with the same word.\n\
-         - Return the chapter as Markdown, starting with a # heading, and nothing else.\n",
+         in one sentence. Do not begin more than two sentences in a row with the same word.\n",
     );
+    p.push_str(if title.is_empty() {
+        "- Return the chapter as Markdown, starting with a # heading, and nothing else.\n"
+    } else {
+        "- Return only the text of the chapter, without a heading.\n"
+    });
     p
 }
 
@@ -282,6 +401,64 @@ mod tests {
         assert!(plan.drafting_prompt.contains("Nobody met the boat."));
         // Only headings are left once the comments are gone: no invented prose.
         assert!(Prose::read(&plan.plan_markdown).words.is_empty());
+    }
+
+    #[test]
+    fn a_prompt_can_ask_for_this_chapter_instead_of_the_next() {
+        let mut req = ChapterDraftRequest {
+            book_title: "The Ledger".into(),
+            chapter_title: "The light stops".into(),
+            preceding_chapter_title: "The Night Shift".into(),
+            ending_excerpt: "The ink was green.".into(),
+            writer_hints: "A vengeful ghost appears".into(),
+            tone: "deadly threat".into(),
+            scene_cards: vec!["Marta wants to warn the harbour".into()],
+            ..Default::default()
+        };
+        for prompt in [drafting_prompt(&req), ideas_prompt(&req)] {
+            for want in [
+                "\"The light stops\"",
+                "The ink was green.",
+                "A vengeful ghost appears",
+                "deadly threat",
+                "Marta wants to warn the harbour",
+            ] {
+                assert!(prompt.contains(want), "{want} is not in {prompt}");
+            }
+            assert!(!prompt.contains("next chapter"));
+        }
+        assert!(!drafting_prompt(&req).contains("so far"));
+        req.written_so_far = "The lamp went out.".into();
+        assert!(drafting_prompt(&req).contains("The lamp went out."));
+        // The first chapter of a book follows nothing.
+        req.preceding_chapter_title.clear();
+        assert!(!drafting_prompt(&req).contains("It follows"));
+    }
+
+    #[test]
+    fn ideas_are_read_from_a_numbered_list() {
+        let answer = "Here are three:\n\n1. **The ghost** signs the log.\n2) Tomas lies.\n\n3. The ship\n   arrives early.\n";
+        assert_eq!(
+            read_ideas(answer),
+            [
+                "The ghost signs the log.",
+                "Tomas lies.",
+                "The ship arrives early."
+            ]
+        );
+        assert!(read_ideas("In 1911. Nothing to list.").is_empty());
+    }
+
+    #[test]
+    fn the_ending_is_whole_paragraphs_from_the_back() {
+        let text = "# One\n\nFirst one here.\n\nSecond one here.\r\n\r\nThird.\n";
+        assert_eq!(ending(text, 1), "Third.");
+        assert_eq!(ending(text, 4), "Second one here.\n\nThird.");
+        assert_eq!(
+            ending(text, 99),
+            "First one here.\n\nSecond one here.\n\nThird."
+        );
+        assert_eq!(ending("# Only a heading\n", 9), "");
     }
 
     #[test]

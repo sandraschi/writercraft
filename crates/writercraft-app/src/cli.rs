@@ -376,6 +376,7 @@ fn run(cli: Cli) -> Fallible<()> {
                     tone,
                     target_word_count: 0,
                     open_claims: analysis.claims.into_iter().map(|c| c.claim_text).collect(),
+                    ..Default::default()
                 });
             print(&plan)?;
         }
@@ -510,7 +511,7 @@ fn run(cli: Cli) -> Fallible<()> {
                 ("write.next", "Next finding"),
                 ("write.previous", "Previous finding"),
                 ("pane.revise", "Revise"),
-                ("pane.draft", "Next chapter and research"),
+                ("pane.draft", "Write a chapter, with help"),
                 ("pane.words", "Word frequency"),
                 ("pane.versions", "Earlier versions"),
                 ("beats.romance", "Romance"),

@@ -138,7 +138,7 @@ fn write(sh: &Shared) -> Menu {
             on("Previous finding", "write.previous").key(Modifiers::SHIFT, Key::F8),
             Item::sep(),
             on("Revise", "pane.revise").key(CTRL_SHIFT, Key::R),
-            on("Next chapter and research", "pane.draft").key(CTRL_SHIFT, Key::D),
+            on("Write a chapter, with help", "pane.draft").key(CTRL_SHIFT, Key::D),
             on("Word frequency", "pane.words").key(CTRL_SHIFT, Key::F),
             on("Earlier versions", "pane.versions").key(CTRL_SHIFT, Key::H),
             Item::sep(),

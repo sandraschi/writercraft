@@ -606,6 +606,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         .map(|c| c.claim_text)
                                         .collect(),
                                     ending_excerpt,
+                                    ..Default::default()
                                 }
                             ))
                         }
