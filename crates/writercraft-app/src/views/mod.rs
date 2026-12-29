@@ -5,6 +5,7 @@ pub mod desk;
 pub mod desk_dialogs;
 pub mod desk_find;
 pub mod desk_panes;
+pub mod desk_write;
 pub mod essays;
 pub mod knowledge;
 pub mod scholar;

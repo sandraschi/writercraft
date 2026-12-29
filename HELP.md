@@ -33,8 +33,9 @@ Each entry gives the place in the window, then the command line and the MCP tool
   rhythm. Write > Revise. CLI `revise`; MCP `writercraft_revise`.
 - **Word frequency**: most used words; click one to go to it. Write > Word frequency. CLI `freq`;
   MCP `writercraft_word_frequency`.
-- **Next chapter and research**: builds a prompt from your notes and, if you ask, sends it to the
-  model you chose. Write > Next chapter and research. CLI `draft-next` and MCP
+- **Write a chapter, with help**: opens by itself in an empty chapter. Say what happens and in what
+  mood, or ask the model you chose for three ideas or a rough draft. It reads the text before and your
+  scene cards. Write > Write a chapter, with help. CLI `draft-next` and MCP
   `writercraft_companion_draft` build the prompt only.
 - **Export**: the whole manuscript as a web page, Markdown or Typst. File > Export manuscript.
   CLI `export`.
@@ -112,8 +113,9 @@ The only one that writes a file is `writercraft_companion_syndicate`, into the f
 - **A finding is a question.** The pass follows rules and word lists written for English. It cannot
   tell a deliberate list of three from a careless one, and says nothing about whether a page is
   good. In other languages only the counts are of use.
-- **A cloud model receives what you send it.** The prompt for the next chapter contains your notes
-  and the end of the current chapter. With a local model such as Ollama it stays on your machine.
+- **A cloud model receives what you send it.** The prompt for a chapter contains your notes, your
+  scene cards and the end of the text before. With a local model such as Ollama it stays on your
+  machine.
   Research and text recognition go to DeepSeek and need your own key.
 - **Model answers never enter the text by themselves.** They appear in a box, and you choose to
   append them or not. Check every fact in them.

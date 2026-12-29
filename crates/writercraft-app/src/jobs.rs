@@ -8,6 +8,8 @@ use std::sync::mpsc::{channel, Receiver};
 pub enum Task {
     /// Write a draft with the model set up in `~/.craft/ai_config.json`.
     Draft { prompt: String },
+    /// Ask the same model for a few things that could happen.
+    Ideas { prompt: String },
     /// Search the web with DeepSeek. Leaves this computer and costs a little.
     Research { notes: String, excerpt: String },
     /// Read a scan with DeepSeek. The file leaves this computer.
@@ -91,6 +93,7 @@ impl Jobs {
         }
         let title = match &task {
             Task::Draft { .. } => format!("Draft by {}", self.model.label),
+            Task::Ideas { .. } => format!("Ideas by {}", self.model.label),
             Task::Research { .. } => "Research by DeepSeek".to_string(),
             Task::Ocr { .. } => "Page text by DeepSeek".to_string(),
         };
@@ -100,7 +103,7 @@ impl Jobs {
         let ctx = ctx.clone();
         std::thread::spawn(move || {
             let result = match task {
-                Task::Draft { prompt } => draft(prompt, &cancel),
+                Task::Draft { prompt } | Task::Ideas { prompt } => draft(prompt, &cancel),
                 Task::Research { notes, excerpt } => {
                     let user = format!("Notes: {notes}\n\nChapter ending:\n{excerpt}");
                     deepseek::research(RESEARCH_RULES, &user)

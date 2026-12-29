@@ -400,21 +400,181 @@ fn a_model_answer_is_shown_and_kept_out_of_the_text() {
     assert_eq!(on_disk(&dir), TEXT);
 }
 
+fn answer(h: &mut Harness<'static, App>, title: &str, text: &str) {
+    let app = h.state_mut();
+    let done = crate::jobs::Done {
+        title: title.into(),
+        result: Ok(text.into()),
+    };
+    app.desk.take(done, &mut app.sh);
+    h.run_steps(3);
+}
+
+/// A project whose second chapter has a title and no text yet.
+fn empty_chapter() -> (Harness<'static, App>, PathBuf) {
+    let dir = project();
+    let mut h = window(Some(&dir), View::Desk);
+    let app = h.state_mut();
+    app.desk.add_chapter(&mut app.sh, "The light stops", "");
+    h.run_steps(3);
+    (h, dir)
+}
+
+#[test]
+fn an_empty_chapter_opens_the_writing_help() {
+    let (mut h, _) = empty_chapter();
+    h.get_by_label("Give me three ideas");
+    let app = h.state_mut();
+    let prompt = app.desk.prompt(&app.sh);
+    assert!(prompt.contains("Write the chapter \"The light stops\""));
+    // It follows the chapter before it, not itself.
+    let last = TEXT.trim().lines().last().unwrap();
+    assert!(prompt.contains(last), "{prompt}");
+}
+
+#[test]
+fn suggestions_and_ideas_become_notes() {
+    let (mut h, _) = empty_chapter();
+    h.get_by_label("Suggest events").click();
+    h.run_steps(3);
+    h.get_by_label("A vengeful ghost appears").click();
+    h.run_steps(3);
+    h.key_press(Key::Escape);
+    h.run_steps(3);
+    h.get_by_label("Suggest moods").click();
+    h.run_steps(3);
+    h.get_by_label("deadly threat").click();
+    h.run_steps(3);
+    h.key_press(Key::Escape);
+    h.run_steps(3);
+    answer(
+        &mut h,
+        "Ideas by a test",
+        "1. The lamp dies.\n2. A coat drips.\n",
+    );
+    h.get_all_by_label("Use this").last().unwrap().click();
+    h.run_steps(3);
+    let app = h.state_mut();
+    let prompt = app.desk.prompt(&app.sh);
+    for want in [
+        "- A vengeful ghost appears\n",
+        "deadly threat",
+        "- A coat drips.\n",
+    ] {
+        assert!(prompt.contains(want), "{want} is not in {prompt}");
+    }
+    assert!(!prompt.contains("The lamp dies."));
+}
+
+#[test]
+fn a_draft_goes_into_the_empty_chapter() {
+    let (mut h, dir) = empty_chapter();
+    answer(
+        &mut h,
+        "Draft by a test",
+        "# Some title\n\nThe lamp went out.",
+    );
+    h.get_by_label("Put it in this chapter").click();
+    h.run_steps(3);
+    assert_eq!(
+        h.state().desk.text(),
+        "# The light stops\n\nThe lamp went out.\n"
+    );
+    assert_eq!(on_disk(&dir), TEXT);
+}
+
+#[test]
+fn a_long_draft_comes_into_view() {
+    let (mut h, _) = empty_chapter();
+    let long = "The lamp went out over the water.\n\n".repeat(60);
+    answer(
+        &mut h,
+        "Ideas by a test",
+        "1. The lamp dies.\n2. A coat drips.\n",
+    );
+    answer(&mut h, "Draft by a test", &long);
+    h.run_steps(20);
+    let button = h.get_by_label("Put it in this chapter");
+    assert!(button.rect().bottom() < 880.0, "{:?}", button.rect());
+    button.click();
+    h.run_steps(3);
+    assert_eq!(h.state().desk.text().matches("lamp").count(), 60);
+}
+
+#[test]
+fn a_chapter_with_text_can_be_gone_on_with() {
+    let dir = project();
+    let mut h = window(Some(&dir), View::Desk);
+    act(&mut h, "pane.draft");
+    let app = h.state_mut();
+    assert!(app.desk.prompt(&app.sh).contains("Write the next chapter"));
+    h.get_by_label("Go on with this one").click();
+    h.run_steps(3);
+    let app = h.state_mut();
+    assert!(app.desk.prompt(&app.sh).contains("Go on with the chapter"));
+}
+
 /// Needs the model set up in `~/.craft/ai_config.json`. Run it before a release:
 /// `cargo test -p writercraft-app live_model -- --ignored --nocapture`
 #[test]
 #[ignore = "asks a real language model"]
-fn live_model_writes_a_draft_and_can_be_stopped() {
-    fn until(h: &mut Harness<'static, App>, what: &str, ready: impl Fn(&App) -> bool) {
-        let start = std::time::Instant::now();
-        while !ready(h.state()) {
-            assert!(start.elapsed().as_secs() < 300, "waited too long: {what}");
-            std::thread::sleep(std::time::Duration::from_millis(100));
-            h.run_steps(1);
-        }
-        println!("{what}: {:.1} s", start.elapsed().as_secs_f32());
+fn live_model_helps_with_an_empty_chapter() {
+    let mut h = window(None, View::Desk);
+    act(&mut h, "file.sample");
+    let app = h.state_mut();
+    app.desk.add_chapter(&mut app.sh, "The light stops", "");
+    app.sh.jobs.check_model();
+    h.run_steps(3);
+    assert!(h.state().sh.jobs.model.local, "not a local model");
+    until(&mut h, "model found", |a| {
+        a.sh.jobs.model.ready == Some(true)
+    });
+    for (menu, pick) in [
+        ("Suggest events", "A vengeful ghost appears"),
+        ("Suggest moods", "deadly threat"),
+    ] {
+        h.get_by_label(menu).click();
+        h.run_steps(3);
+        h.get_by_label(pick).click();
         h.run_steps(3);
     }
+    h.get_by_label("Give me three ideas").click();
+    h.run_steps(3);
+    until(&mut h, "ideas", |a| a.sh.jobs.running().is_none());
+    h.run_steps(20);
+    assert_eq!(h.get_all_by_label("Use this").count(), 3);
+    h.get_all_by_label("Use this").next().unwrap().click();
+    h.run_steps(3);
+    let app = h.state_mut();
+    println!("{}\n", app.desk.prompt(&app.sh));
+    h.get_by_label("Write a rough draft").click();
+    h.run_steps(3);
+    until(&mut h, "draft", |a| a.sh.jobs.running().is_none());
+    h.run_steps(20);
+    h.get_by_label("Put it in this chapter").click();
+    h.run_steps(3);
+    let text = h.state().desk.text();
+    println!("{text}");
+    assert!(text.starts_with("# The light stops\n\n"));
+    assert_eq!(text.matches("\n# ").count(), 0, "a second title");
+    assert!(text.split_whitespace().count() > 100);
+}
+
+fn until(h: &mut Harness<'static, App>, what: &str, ready: impl Fn(&App) -> bool) {
+    let start = std::time::Instant::now();
+    while !ready(h.state()) {
+        assert!(start.elapsed().as_secs() < 300, "waited too long: {what}");
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        h.run_steps(1);
+    }
+    println!("{what}: {:.1} s", start.elapsed().as_secs_f32());
+    h.run_steps(3);
+}
+
+/// Like the one above, for the chapter after this one.
+#[test]
+#[ignore = "asks a real language model"]
+fn live_model_writes_a_draft_and_can_be_stopped() {
     let dir = project();
     let mut h = window(Some(&dir), View::Desk);
     act(&mut h, "pane.draft");
@@ -438,6 +598,7 @@ fn live_model_writes_a_draft_and_can_be_stopped() {
     h.run_steps(3);
     assert!(h.state().sh.jobs.running().is_some());
     until(&mut h, "draft", |a| a.sh.jobs.running().is_none());
+    h.run_steps(20);
     h.get_by_label("Append here").click();
     h.run_steps(3);
     let text = h.state().desk.text().to_string();

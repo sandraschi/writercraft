@@ -1,14 +1,10 @@
-//! The tools on the right of the desk: revision, next chapter, word frequency, versions.
+//! The tools on the right of the desk: revision, writing (see `desk_write`), word frequency, versions.
 
 use super::desk::Desk;
 use super::desk_find::find_all;
-use crate::jobs::{Done, Task};
 use crate::shared::{metric, plural, thousands, Shared};
 use crate::style;
-use craft_biz_ui::markdown;
-use craft_biz_ui::skins::skin_card;
 use eframe::egui::{self, vec2, RichText, ScrollArea, TextEdit};
-use writercraft_core::companion::{ChapterDraftRequest, ChapterPlan};
 use writercraft_core::revision::FindingKind;
 use writercraft_core::wordfreq::WordFreqReport;
 
@@ -26,7 +22,7 @@ impl Pane {
     fn label(self) -> &'static str {
         match self {
             Self::Revise => "Revise",
-            Self::Draft => "Next chapter",
+            Self::Draft => "Write",
             Self::Words => "Words",
             Self::Versions => "Versions",
         }
@@ -39,29 +35,6 @@ impl Pane {
             "versions" => Self::Versions,
             _ => return None,
         })
-    }
-}
-
-pub struct DraftPane {
-    hints: String,
-    thesis: String,
-    tone: String,
-    words: usize,
-    plan: Option<ChapterPlan>,
-    /// What a model or a search sent back, and what it was.
-    answer: Option<(String, String)>,
-}
-
-impl Default for DraftPane {
-    fn default() -> Self {
-        Self {
-            hints: String::new(),
-            thesis: String::new(),
-            tone: String::new(),
-            words: 1200,
-            plan: None,
-            answer: None,
-        }
     }
 }
 
@@ -225,231 +198,6 @@ impl Desk {
             });
         if let Some(i) = pick {
             self.select(sh, i);
-        }
-    }
-
-    fn request(&self, sh: &Shared) -> ChapterDraftRequest {
-        let name = self.current.as_deref().unwrap_or_default();
-        let chapter = sh.engine.analyze_chapter_deep(name, self.text());
-        ChapterDraftRequest {
-            book_title: sh
-                .project
-                .as_ref()
-                .map(|p| p.meta.title.clone())
-                .unwrap_or_default(),
-            preceding_chapter_title: chapter.title,
-            ending_excerpt: chapter.closing_excerpt,
-            writer_hints: self.draft.hints.clone(),
-            thesis: self.draft.thesis.clone(),
-            tone: self.draft.tone.clone(),
-            target_word_count: self.draft.words,
-            open_claims: chapter.claims.into_iter().map(|c| c.claim_text).collect(),
-        }
-    }
-
-    /// A job has ended: show its text here, or say why there is none.
-    pub fn take(&mut self, done: Done, sh: &mut Shared) {
-        match done.result {
-            Ok(text) => {
-                sh.say(format!("{} is ready", done.title));
-                self.draft.answer = Some((done.title, text));
-                self.pane = Pane::Draft;
-            }
-            Err(e) => sh.warn(format!("{}: {e}", done.title)),
-        }
-    }
-
-    fn draft_pane(&mut self, ui: &mut egui::Ui, sh: &mut Shared) {
-        let p = sh.p;
-        ui.label(style::dim(
-            &p,
-            format!("Follows \"{}\". One note per line.", self.title()),
-        ));
-        ui.add_space(4.0);
-        let d = &mut self.draft;
-        ui.label("What happens or what is argued");
-        ui.add(
-            TextEdit::multiline(&mut d.hints)
-                .desired_rows(5)
-                .desired_width(f32::INFINITY),
-        )
-        .accessible_name("What happens or what is argued");
-        ui.label("The point of the chapter, in one sentence");
-        ui.add(TextEdit::singleline(&mut d.thesis).desired_width(f32::INFINITY))
-            .accessible_name("The point of the chapter");
-        ui.horizontal(|ui| {
-            ui.label("Tone");
-            ui.add(TextEdit::singleline(&mut d.tone).desired_width(150.0))
-                .accessible_name("Tone");
-            ui.add(
-                egui::DragValue::new(&mut d.words)
-                    .range(100..=6000)
-                    .speed(20.0)
-                    .suffix(" words"),
-            );
-        });
-        ui.add_space(6.0);
-        if ui
-            .button("Make a plan")
-            .on_hover_text("Turns your notes into a chapter outline with questions. No model.")
-            .clicked()
-        {
-            let plan = sh.engine.plan_next_chapter(&self.request(sh));
-            self.draft.plan = Some(plan);
-        }
-        ui.add_space(10.0);
-        ui.separator();
-        self.model_buttons(ui, sh);
-        self.show_plan(ui, sh);
-        self.show_answer(ui, sh);
-    }
-
-    fn model_buttons(&mut self, ui: &mut egui::Ui, sh: &mut Shared) {
-        let p = sh.p;
-        if let Some(title) = sh.jobs.running() {
-            ui.horizontal(|ui| {
-                ui.spinner();
-                ui.label(format!("{title} ..."));
-            });
-            // Only the draft can be stopped; a search has no such switch.
-            if title.starts_with("Draft") && ui.button("Stop").clicked() {
-                sh.jobs.cancel();
-            }
-            return;
-        }
-        let model = sh.jobs.model.clone();
-        ui.label(style::heading(&p, "Ask a machine").size(16.0));
-        let where_to = if model.local {
-            "runs on this computer".to_string()
-        } else {
-            "is an online service: the end of this chapter and your notes are sent to it"
-                .to_string()
-        };
-        ui.label(style::dim(&p, format!("{} {where_to}.", model.label)));
-        let mut task = None;
-        ui.horizontal_wrapped(|ui| {
-            let ready = model.ready == Some(true);
-            let why = match model.ready {
-                None => "Still asking the model server",
-                _ => "The model server does not answer or lacks this model",
-            };
-            if ui
-                .add_enabled(ready, egui::Button::new("Write a rough draft"))
-                .on_disabled_hover_text(why)
-                .clicked()
-            {
-                task = Some(Task::Draft {
-                    prompt: writercraft_core::companion::drafting_prompt(&self.request(sh)),
-                });
-            }
-            if !ready && ui.button("Look again").clicked() {
-                sh.jobs.check_model();
-            }
-            if ui.button("Copy the prompt").clicked() {
-                ui.ctx()
-                    .copy_text(writercraft_core::companion::drafting_prompt(
-                        &self.request(sh),
-                    ));
-                sh.say("Prompt copied");
-            }
-        });
-        ui.add_space(6.0);
-        ui.label(style::dim(
-            &p,
-            "DeepSeek is an online service and costs a little. It gets your notes and the end of \
-             the chapter, or the file you pick.",
-        ));
-        ui.horizontal_wrapped(|ui| {
-            if ui.button("Search the web and cite").clicked() {
-                task = Some(Task::Research {
-                    notes: self.draft.hints.clone(),
-                    excerpt: self.request(sh).ending_excerpt,
-                });
-            }
-            if ui.button("Read a scan...").clicked() {
-                task = rfd::FileDialog::new()
-                    .set_title("Page to read. It will be sent to DeepSeek.")
-                    .add_filter(
-                        "Scans and documents",
-                        &["pdf", "png", "jpg", "jpeg", "docx", "pptx"],
-                    )
-                    .pick_file()
-                    .map(|path| Task::Ocr { path });
-            }
-        });
-        if let Some(task) = task {
-            if let Err(e) = sh.jobs.start(task, ui.ctx()) {
-                sh.warn(e);
-            }
-        }
-    }
-
-    fn show_plan(&mut self, ui: &mut egui::Ui, sh: &mut Shared) {
-        let Some(plan) = self.draft.plan.clone() else {
-            return;
-        };
-        ui.add_space(10.0);
-        skin_card(ui, &sh.p.clone(), |ui| {
-            markdown::show(ui, &mut sh.md, &plan.plan_markdown, 600.0);
-            for gap in &plan.missing {
-                ui.colored_label(sh.p.accent_warn, gap);
-            }
-            ui.horizontal(|ui| {
-                if ui.button("Start a chapter from it").clicked() {
-                    // The plan has its own heading; the new file makes one from the title.
-                    let body: Vec<&str> = plan
-                        .plan_markdown
-                        .lines()
-                        .filter(|l| !l.starts_with("# "))
-                        .collect();
-                    self.add_chapter(sh, "Next chapter", &body.join("\n"));
-                }
-                if ui.button("Clear").clicked() {
-                    self.draft.plan = None;
-                }
-            });
-        });
-    }
-
-    fn show_answer(&mut self, ui: &mut egui::Ui, sh: &mut Shared) {
-        let Some((title, mut text)) = self.draft.answer.take() else {
-            return;
-        };
-        let mut keep = true;
-        ui.add_space(10.0);
-        skin_card(ui, &sh.p.clone(), |ui| {
-            ui.label(style::heading(&sh.p, &title).size(16.0));
-            ui.label(style::dim(
-                &sh.p,
-                "Machine text. Check every fact and name before you keep it.",
-            ));
-            ScrollArea::vertical()
-                .id_salt("answer")
-                .max_height(320.0)
-                .show(ui, |ui| {
-                    ui.add(
-                        TextEdit::multiline(&mut text)
-                            .font(egui::FontId::new(15.5, style::prose_family()))
-                            .desired_width(f32::INFINITY),
-                    )
-                    .accessible_name("The answer");
-                });
-            ui.horizontal_wrapped(|ui| {
-                if ui.button("Add as a new chapter").clicked() {
-                    self.add_chapter(sh, "Machine draft", &text);
-                }
-                if ui.button("Append here").clicked() {
-                    self.set_text(format!("{}\n\n{}\n", self.text().trim_end(), text.trim()));
-                }
-                if ui.button("Copy").clicked() {
-                    ui.ctx().copy_text(text.clone());
-                }
-                keep = !ui.button("Throw away").clicked();
-            });
-        });
-        // Opening a chapter keeps the pane; the text stays until it is thrown away.
-        if keep {
-            self.draft.answer = Some((title, text));
         }
     }
 

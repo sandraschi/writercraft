@@ -6,6 +6,10 @@
 
 - The revision pass marks staccato: three or more sentences of at most five words in a row, outside
   dialogue. That makes twelve kinds of finding.
+- Help with an empty chapter. The tab "Write" (it was "Next chapter") opens by itself there and works
+  on this chapter. It takes what happens and the mood, with suggestions for both, and a model offers
+  three ideas to choose from or a rough draft. The model reads the end of the text before and the
+  scene cards. A chapter with text can be gone on with.
 
 ### Changed
 

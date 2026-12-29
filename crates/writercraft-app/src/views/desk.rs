@@ -2,7 +2,8 @@
 
 use super::desk_dialogs::{sample, Dialog};
 use super::desk_find::Find;
-use super::desk_panes::{DraftPane, Pane, WordsPane};
+use super::desk_panes::{Pane, WordsPane};
+use super::desk_write::DraftPane;
 use crate::settings::Settings;
 use crate::shared::{plural, thousands, Shared};
 use crate::style::{self, Mark};
@@ -177,6 +178,10 @@ impl Desk {
         self.current = Some(name.to_string());
         self.preview = None;
         self.reread(sh);
+        // There is nothing to revise in an empty chapter.
+        if self.is_blank() && self.pane == Pane::Revise {
+            self.pane = Pane::Draft;
+        }
         self.list_versions(sh);
     }
 
