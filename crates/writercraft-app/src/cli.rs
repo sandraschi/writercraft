@@ -1,6 +1,8 @@
 use clap::{Parser, Subcommand};
 use std::fs;
 use std::path::{Path, PathBuf};
+use writercraft_core::classics::{passages, story, Place, STORIES};
+use writercraft_core::compare::{compare, compare_with, Standing, MIN_WORDS};
 use writercraft_core::desk::{data_dir, Project};
 use writercraft_core::{fleet_book, WriterEngine};
 
@@ -51,6 +53,22 @@ enum Commands {
         /// Emit the whole report as JSON
         #[arg(long)]
         json: bool,
+    },
+    /// Compare a text of 300 words or more with classic short stories
+    Compare {
+        /// Path to the Markdown or text file
+        path: PathBuf,
+        /// Compare with one story only, by its short name (see `classics`), or with a file of yours
+        #[arg(short, long)]
+        with: Option<String>,
+        /// Emit the whole comparison as JSON
+        #[arg(long)]
+        json: bool,
+    },
+    /// List the classic stories, or print one, or print famous openings and endings
+    Classics {
+        /// Short name of a story, or "openings" or "endings"
+        name: Option<String>,
     },
     /// Start a project: a folder with one empty chapter
     New {
@@ -245,6 +263,52 @@ fn run(cli: Cli) -> Fallible<()> {
                 report.findings.len()
             );
         }
+        Commands::Compare { path, with, json } => {
+            let text = fs::read_to_string(&path)?;
+            let found = match with.as_deref() {
+                Some(own) if story(own).is_none() => {
+                    let reference = fs::read_to_string(own)
+                        .map_err(|e| format!("no story or file {own:?}: {e}"))?;
+                    compare_with(&text, own, &reference)
+                }
+                slug => compare(&text, slug),
+            };
+            let found = found.ok_or(format!("a comparison needs at least {MIN_WORDS} words"))?;
+            if json {
+                return print(&found);
+            }
+            println!("{} words, beside {}", found.words, found.reference);
+            for r in &found.rows {
+                let side = match r.standing {
+                    Standing::Below => "below",
+                    Standing::Inside => "",
+                    Standing::Above => "above",
+                };
+                println!(
+                    "{:<44} {:>6.1}  ({:.1} to {:.1}) {side:5} {}",
+                    r.label, r.yours, r.low, r.high, r.advice
+                );
+            }
+            println!("-- {} of {} outside", found.outside(), found.rows.len());
+        }
+        Commands::Classics { name } => match name.as_deref() {
+            None => {
+                for s in &STORIES {
+                    println!("{:<28} {}, {} ({})", s.slug, s.title, s.author, s.year);
+                }
+            }
+            Some(kind @ ("openings" | "endings")) => {
+                let place = if kind == "openings" {
+                    Place::Opening
+                } else {
+                    Place::Ending
+                };
+                for p in passages().iter().filter(|p| p.place == place) {
+                    println!("{}\n  {}, {} ({})\n", p.text, p.author, p.work, p.year);
+                }
+            }
+            Some(slug) => println!("{}", story(slug).ok_or(format!("no story {slug:?}"))?.text),
+        },
         Commands::New {
             title,
             author,
@@ -512,6 +576,7 @@ fn run(cli: Cli) -> Fallible<()> {
                 ("write.previous", "Previous finding"),
                 ("pane.revise", "Revise"),
                 ("pane.draft", "Write a chapter, with help"),
+                ("pane.compare", "Compare with the classics"),
                 ("pane.words", "Word frequency"),
                 ("pane.versions", "Earlier versions"),
                 ("beats.romance", "Romance"),

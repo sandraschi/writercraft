@@ -4,6 +4,8 @@
 use serde_json::{json, Value};
 use std::io::{self, BufRead};
 use std::path::{Path, PathBuf};
+use writercraft_core::classics::STORIES;
+use writercraft_core::compare::{compare, MIN_WORDS};
 use writercraft_core::desk::{data_dir, Project};
 use writercraft_core::epistemic_matrix::EpistemicGraph;
 use writercraft_core::{fleet_book, WriterEngine};
@@ -118,10 +120,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         "tools": [
                             {
                                 "name": "writercraft_revise",
-                                "description": "Revision pass over a text: stock phrases, contrast frames, lists of three, hedges, filter verbs, adverbs on dialogue, passives, echoes, long sentences, repeated openings, even rhythm, staccato. Every finding has line, byte offsets and a note. Changes nothing",
+                                "description": "Revision pass over a text: stock phrases, contrast frames, lists of three, hedges, filter verbs, adverbs on dialogue, passives, echoes, long sentences, repeated openings, even rhythm, staccato, heaped comparisons, feelings by body part, blended feelings, explained endings. Every finding has line, byte offsets and a note. Changes nothing",
                                 "inputSchema": {
                                     "type": "object",
                                     "properties": { "text": { "type": "string" } },
+                                    "required": ["text"]
+                                }
+                            },
+                            {
+                                "name": "writercraft_compare",
+                                "description": "Compare a text of 300 words or more with classic short stories: variety of sentence openings, unevenness of sentences and paragraphs, names, comparisons, smells, silence, dialogue, each with the range of the classics and advice. It does not and cannot tell who or what wrote a text",
+                                "inputSchema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "text": { "type": "string" },
+                                        "with": { "type": "string", "description": "One story only", "enum": STORIES.iter().map(|s| s.slug).collect::<Vec<_>>() }
+                                    },
                                     "required": ["text"]
                                 }
                             },
@@ -375,6 +389,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         "writercraft_revise" => {
                             let text = arguments.get("text").and_then(|v| v.as_str()).unwrap_or("");
                             json!(engine.revise(text))
+                        }
+                        "writercraft_compare" => {
+                            let text = arguments.get("text").and_then(|v| v.as_str()).unwrap_or("");
+                            let with = arguments.get("with").and_then(|v| v.as_str());
+                            match compare(text, with) {
+                                Some(c) => json!(c),
+                                None => json!({
+                                    "error": format!("needs at least {MIN_WORDS} words and a known story"),
+                                    "stories": STORIES
+                                }),
+                            }
                         }
                         "writercraft_project" => {
                             let dir = arguments
