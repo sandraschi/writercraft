@@ -199,6 +199,7 @@ impl App {
             "save" => match self.view {
                 View::Script => self.script.save(sh, false),
                 View::Scholar => self.scholar.save(sh),
+                View::Board if self.board.shows_knowledge() => self.board.knowledge.save(sh),
                 _ => self.desk.save(sh),
             },
             "save_all" => {
@@ -225,11 +226,26 @@ impl App {
 
     fn quit(&mut self) {
         self.board.save(&mut self.sh);
-        if self.script.unsaved() || self.scholar.unsaved() {
-            self.loose_ends = true;
-        } else {
+        if self.unsaved().is_empty() {
             self.desk.ask(&mut self.sh, After::Quit);
+        } else {
+            self.loose_ends = true;
         }
+    }
+
+    /// What is not saved yet, apart from the chapters: those have their own question.
+    fn unsaved(&self) -> Vec<&'static str> {
+        [
+            (self.script.unsaved(), "the screenplay"),
+            (self.scholar.unsaved(), "the sources"),
+            (
+                self.board.knowledge.unsaved(),
+                "the story in \"Who knows what\"",
+            ),
+        ]
+        .into_iter()
+        .filter_map(|(unsaved, name)| unsaved.then_some(name))
+        .collect()
     }
 
     fn export(&mut self) {
@@ -499,13 +515,8 @@ impl App {
     fn loose_ends_window(&mut self, ctx: &egui::Context) {
         egui::Modal::new(egui::Id::unique("loose_ends")).show(ctx, |ui| {
             ui.set_width(440.0);
-            let which = match (self.script.unsaved(), self.scholar.unsaved()) {
-                (true, true) => "The screenplay and the sources are",
-                (true, false) => "The screenplay is",
-                _ => "The sources are",
-            };
             ui.label(style::heading(&self.sh.p, "Unsaved text"));
-            ui.label(format!("{which} not saved yet."));
+            ui.label(format!("Not saved yet: {}.", self.unsaved().join(", ")));
             ui.add_space(10.0);
             ui.horizontal(|ui| {
                 if ui.button("Save").clicked() {
@@ -515,8 +526,11 @@ impl App {
                     if self.scholar.unsaved() {
                         self.scholar.save(&mut self.sh);
                     }
+                    if self.board.knowledge.unsaved() {
+                        self.board.knowledge.save(&mut self.sh);
+                    }
                     self.loose_ends = false;
-                    if !self.script.unsaved() && !self.scholar.unsaved() {
+                    if self.unsaved().is_empty() {
                         self.desk.ask(&mut self.sh, After::Quit);
                     }
                 }

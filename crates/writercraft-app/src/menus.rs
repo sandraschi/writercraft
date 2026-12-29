@@ -12,9 +12,11 @@ const CTRL_SHIFT: Modifiers = Modifiers {
     ..Modifiers::COMMAND
 };
 
-fn file(sh: &Shared) -> Menu {
+fn file(sh: &Shared, current: View) -> Menu {
     let open = sh.project.is_some();
     let needs = "Open a project first";
+    // These views save files of their own, with or without a project.
+    let own_file = matches!(current, View::Board | View::Script | View::Scholar);
     let mut recent: Vec<Item> = sh
         .settings
         .recent
@@ -34,9 +36,9 @@ fn file(sh: &Shared) -> Menu {
             Item::sub("Open recent", recent),
             Item::action("Open the sample project", "file.sample"),
             Item::sep(),
-            Item::action("Save chapter", "file.save")
+            Item::action(if own_file { "Save" } else { "Save chapter" }, "file.save")
                 .key(CTRL, Key::S)
-                .enabled(open)
+                .enabled(open || own_file)
                 .hint(needs),
             Item::action("Save all chapters", "file.save_all")
                 .key(CTRL_SHIFT, Key::S)
@@ -201,7 +203,7 @@ fn help() -> Menu {
 
 pub fn build(sh: &Shared, skins: &SkinState, current: View, focus: bool) -> Vec<Menu> {
     vec![
-        file(sh),
+        file(sh, current),
         edit(),
         view(sh, skins, focus),
         write(sh),

@@ -257,6 +257,131 @@ fn cards_are_saved_with_the_project() {
     assert_eq!(again.meta.scenes.len(), 1);
 }
 
+fn field(h: &mut Harness<'static, App>, name: &str, typed: &[&str]) {
+    h.get_by_role_and_label(egui::accesskit::Role::TextInput, name)
+        .click();
+    h.run_steps(2);
+    h.key_press(Key::End);
+    h.run_steps(2);
+    for part in typed {
+        h.event(Event::Text((*part).into()));
+        h.run_steps(2);
+    }
+}
+
+/// "Who knows what" with the sample story, saved to a file, and one change that is not saved.
+fn changed_story() -> (Harness<'static, App>, PathBuf) {
+    let path = project().join("story.json");
+    let sample = writercraft_core::epistemic_matrix::EpistemicGraph::sample();
+    std::fs::write(&path, serde_json::to_string(&sample).unwrap()).unwrap();
+    let mut h = window(None, View::Board);
+    h.get_by_label("Who knows what").click();
+    h.run_steps(3);
+    let app = h.state_mut();
+    app.board.knowledge.read(&mut app.sh, path.clone());
+    h.run_steps(3);
+    field(&mut h, "Summary for FACT-02-PEN", &[" NEW"]);
+    assert!(h.state().board.knowledge.unsaved());
+    (h, path)
+}
+
+fn has_the_change(h: &Harness<'static, App>) -> bool {
+    let facts = &h.state().board.knowledge.graph.facts;
+    facts
+        .get("FACT-02-PEN")
+        .is_some_and(|f| f.summary.ends_with(" NEW"))
+}
+
+#[test]
+fn quitting_asks_about_an_unsaved_story() {
+    let (mut h, path) = changed_story();
+    act(&mut h, "file.quit");
+    assert!(!h.state().may_close, "quit without asking");
+    h.get_by_label("Cancel").click();
+    h.run_steps(3);
+    assert!(has_the_change(&h) && !h.state().may_close);
+    act(&mut h, "file.quit");
+    // The first "Save" is the button above the story, behind the question.
+    h.get_all_by_label("Save").last().unwrap().click();
+    h.run_steps(4);
+    assert!(h.state().may_close);
+    assert!(std::fs::read_to_string(path).unwrap().contains(" NEW"));
+}
+
+#[test]
+fn a_story_can_be_left_unsaved_on_purpose() {
+    let (mut h, path) = changed_story();
+    act(&mut h, "file.quit");
+    h.get_by_label("Quit without saving").click();
+    h.run_steps(4);
+    assert!(h.state().may_close);
+    assert!(!std::fs::read_to_string(path).unwrap().contains(" NEW"));
+}
+
+#[test]
+fn another_story_does_not_replace_an_unsaved_one_unasked() {
+    for button in ["New empty story", "Load sample", "Open story file..."] {
+        let (mut h, path) = changed_story();
+        // The last one would open a window of Windows itself if it did not ask.
+        if button.starts_with("Open") {
+            let app = h.state_mut();
+            app.board
+                .knowledge
+                .ask(&mut app.sh, crate::views::knowledge::Then::Open);
+        } else {
+            h.get_by_label(button).click();
+        }
+        h.run_steps(3);
+        assert!(has_the_change(&h), "{button} threw the change away");
+        h.get_by_label("Cancel").click();
+        h.run_steps(3);
+        assert!(has_the_change(&h) && h.state().board.knowledge.unsaved());
+        if button.starts_with("Open") {
+            continue;
+        }
+        h.get_by_label(button).click();
+        h.run_steps(3);
+        h.get_by_label("Discard the changes").click();
+        h.run_steps(3);
+        assert!(!has_the_change(&h), "{button} did nothing");
+        assert!(!h.state().board.knowledge.unsaved());
+        assert!(!std::fs::read_to_string(path).unwrap().contains(" NEW"));
+    }
+}
+
+#[test]
+fn ctrl_s_saves_the_story_that_is_on_screen() {
+    let (mut h, path) = changed_story();
+    save(&mut h);
+    assert!(std::fs::read_to_string(path).unwrap().contains(" NEW"));
+    assert!(!h.state().board.knowledge.unsaved());
+}
+
+#[test]
+fn a_person_can_be_typed_into_a_scene() {
+    let (mut h, _) = changed_story();
+    h.get_by_label_contains("SCENE-01 (told").click();
+    h.run_steps(20);
+    field(&mut h, "Present in SCENE-01", &[",", " ", "Eva"]);
+    let scene = &h.state().board.knowledge.graph.scenes[0];
+    assert_eq!(scene.present_characters, ["Marta", "Tomas", "Eva"]);
+}
+
+#[test]
+fn a_new_fact_does_not_overwrite_another() {
+    let (mut h, _) = changed_story();
+    field(&mut h, "New fact id", &["FACT-02-PEN"]);
+    field(&mut h, "New fact summary", &["Something else"]);
+    h.get_by_label("Add fact").click();
+    h.run_steps(3);
+    assert!(has_the_change(&h));
+    h.get_by_label_contains("FACT-02-PEN is taken");
+    field(&mut h, "New fact id", &["-2"]);
+    h.get_by_label("Add fact").click();
+    h.run_steps(3);
+    assert_eq!(h.state().board.knowledge.graph.facts.len(), 4);
+}
+
 #[test]
 fn a_model_answer_is_shown_and_kept_out_of_the_text() {
     let dir = project();

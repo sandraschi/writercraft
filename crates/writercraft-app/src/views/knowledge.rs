@@ -7,11 +7,22 @@ use eframe::egui::{self, ScrollArea, TextEdit};
 use std::path::PathBuf;
 use writercraft_core::epistemic_matrix::{EpistemicGraph, KnowledgeState, SceneEpistemicEvent};
 
+/// What replaces the story, once its changes are saved or given up.
+#[derive(Clone, Copy)]
+pub enum Then {
+    Open,
+    New,
+    Sample,
+}
+
 pub struct Knowledge {
-    graph: EpistemicGraph,
+    pub(crate) graph: EpistemicGraph,
     /// Path of the file read or saved, or None for the built-in sample / new story.
     source: Option<PathBuf>,
     dirty: bool,
+    asking: Option<Then>,
+    /// "Present" of the scene with this index as it is being typed, with its commas and spaces.
+    present: Option<(usize, String)>,
     // New fact form
     new_fact_id: String,
     new_fact_summary: String,
@@ -34,6 +45,8 @@ impl Default for Knowledge {
             graph: EpistemicGraph::sample(),
             source: None,
             dirty: false,
+            asking: None,
+            present: None,
             new_fact_id: String::new(),
             new_fact_summary: String::new(),
             new_fact_origin: "SCENE-01".to_string(),
@@ -50,28 +63,28 @@ impl Default for Knowledge {
 }
 
 impl Knowledge {
+    pub fn unsaved(&self) -> bool {
+        self.dirty
+    }
+
     pub fn show(&mut self, ui: &mut egui::Ui, sh: &mut Shared) {
         let p = sh.p;
         egui::CentralPanel::default().show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
                 if ui.button("Open story file...").clicked() {
-                    self.open(sh);
+                    self.ask(sh, Then::Open);
                 }
                 if self.source.is_some() && ui.button("Save").clicked() {
-                    self.save_current(sh);
+                    self.save(sh);
                 }
                 if ui.button("Save as...").clicked() {
                     self.save_as(sh);
                 }
                 if ui.button("New empty story").clicked() {
-                    self.graph = EpistemicGraph::new();
-                    self.source = None;
-                    self.dirty = true;
+                    self.ask(sh, Then::New);
                 }
                 if ui.button("Load sample").clicked() {
-                    self.graph = EpistemicGraph::sample();
-                    self.source = None;
-                    self.dirty = false;
+                    self.ask(sh, Then::Sample);
                 }
                 match &self.source {
                     Some(path) => {
@@ -82,6 +95,8 @@ impl Knowledge {
                         p.accent_warn,
                         if self.dirty {
                             "Unsaved story (use Save as...)"
+                        } else if self.graph.facts.is_empty() && self.graph.scenes.is_empty() {
+                            "New story, nothing in it yet"
                         } else {
                             "Built-in sample, not your story"
                         },
@@ -104,62 +119,111 @@ impl Knowledge {
                     self.table(ui, sh);
                 });
         });
+        if let Some(then) = self.asking {
+            self.ask_window(ui.ctx(), sh, then);
+        }
+    }
+
+    /// Does `then`, or asks first when the story has changes that are not saved.
+    pub fn ask(&mut self, sh: &mut Shared, then: Then) {
+        if self.dirty {
+            self.asking = Some(then);
+        } else {
+            self.run(sh, then);
+        }
+    }
+
+    fn run(&mut self, sh: &mut Shared, then: Then) {
+        match then {
+            Then::Open => self.open(sh),
+            Then::New => self.put(EpistemicGraph::new(), None),
+            Then::Sample => self.put(EpistemicGraph::sample(), None),
+        }
+    }
+
+    /// Another story takes the place of this one.
+    fn put(&mut self, graph: EpistemicGraph, source: Option<PathBuf>) {
+        self.graph = graph;
+        self.source = source;
+        self.dirty = false;
+        self.present = None;
+    }
+
+    fn ask_window(&mut self, ctx: &egui::Context, sh: &mut Shared, then: Then) {
+        egui::Modal::new(egui::Id::unique("unsaved_story")).show(ctx, |ui| {
+            ui.set_width(440.0);
+            ui.label(style::heading(&sh.p, "Unsaved story"));
+            ui.label("The story in \"Who knows what\" has changes that are not saved yet.");
+            ui.add_space(10.0);
+            ui.horizontal(|ui| {
+                if ui.button("Save and go on").clicked() {
+                    self.asking = None;
+                    self.save(sh);
+                    // Still unsaved when the file could not be written or no name was given.
+                    if !self.dirty {
+                        self.run(sh, then);
+                    }
+                }
+                if ui.button("Discard the changes").clicked() {
+                    self.asking = None;
+                    self.run(sh, then);
+                }
+                if ui.button("Cancel").clicked() {
+                    self.asking = None;
+                }
+            });
+        });
     }
 
     fn open(&mut self, sh: &mut Shared) {
-        let Some(path) = rfd::FileDialog::new()
+        let picked = rfd::FileDialog::new()
             .add_filter("Story file", &["json"])
-            .pick_file()
-        else {
-            return;
-        };
+            .pick_file();
+        if let Some(path) = picked {
+            self.read(sh, path);
+        }
+    }
+
+    pub fn read(&mut self, sh: &mut Shared, path: PathBuf) {
         let read = std::fs::read_to_string(&path)
             .map_err(|e| e.to_string())
             .and_then(|t| EpistemicGraph::from_json(&t).map_err(|e| e.to_string()));
         match read {
-            Ok(graph) => {
-                self.graph = graph;
-                self.source = Some(path);
-                self.dirty = false;
-            }
+            Ok(graph) => self.put(graph, Some(path)),
             Err(e) => sh.warn(format!("{}: {e}", path.display())),
         }
     }
 
-    fn save_current(&mut self, sh: &mut Shared) {
-        let Some(path) = self.source.clone() else {
-            return self.save_as(sh);
-        };
-        let written = serde_json::to_string_pretty(&self.graph)
-            .map_err(|e| e.to_string())
-            .and_then(|t| std::fs::write(&path, t).map_err(|e| e.to_string()));
-        match written {
-            Ok(()) => {
-                self.dirty = false;
-                sh.say(format!("Saved {}", path.display()));
-            }
-            Err(e) => sh.warn(e),
+    /// Writes to the file the story came from, or asks for one.
+    pub fn save(&mut self, sh: &mut Shared) {
+        match self.source.clone() {
+            _ if !self.dirty => sh.say("Nothing has changed since the last save"),
+            Some(path) => self.write(sh, path),
+            None => self.save_as(sh),
         }
     }
 
     fn save_as(&mut self, sh: &mut Shared) {
-        let Some(path) = rfd::FileDialog::new()
+        let picked = rfd::FileDialog::new()
             .set_file_name("story.json")
             .add_filter("Story file", &["json"])
-            .save_file()
-        else {
-            return;
-        };
+            .save_file();
+        if let Some(path) = picked {
+            self.write(sh, path);
+        }
+    }
+
+    fn write(&mut self, sh: &mut Shared, path: PathBuf) {
         let written = serde_json::to_string_pretty(&self.graph)
             .map_err(|e| e.to_string())
             .and_then(|t| std::fs::write(&path, t).map_err(|e| e.to_string()));
         match written {
             Ok(()) => {
-                self.source = Some(path.clone());
+                sh.say(format!("Saved {}", path.display()));
+                self.source = Some(path);
                 self.dirty = false;
-                sh.say(format!("Written to {}", path.display()));
             }
-            Err(e) => sh.warn(e),
+            Err(e) => sh.warn(format!("{}: {e}", path.display())),
         }
     }
 
@@ -193,8 +257,13 @@ impl Knowledge {
                         )
                         .accessible_name("New fact origin scene");
                         ui.checkbox(&mut self.new_fact_secret, "Secret");
-                        let ready = !self.new_fact_id.trim().is_empty()
-                            && !self.new_fact_summary.trim().is_empty();
+                        let id = self.new_fact_id.trim();
+                        let taken = self.graph.facts.contains_key(id);
+                        if taken {
+                            ui.colored_label(p.accent_warn, format!("{id} is taken"));
+                        }
+                        let ready =
+                            !id.is_empty() && !taken && !self.new_fact_summary.trim().is_empty();
                         if ui
                             .add_enabled(ready, egui::Button::new("Add fact"))
                             .clicked()
@@ -374,22 +443,28 @@ impl Knowledge {
                                     remove_idx = Some(idx);
                                 }
                             });
-                            let mut present_str = scene.present_characters.join(", ");
+                            let typing = self.present.take_if(|(i, _)| *i == idx);
+                            let mut present_str = typing.map_or_else(
+                                || scene.present_characters.join(", "),
+                                |(_, text)| text,
+                            );
                             ui.horizontal(|ui| {
                                 ui.label("Present");
-                                if ui
+                                let field = ui
                                     .add(
                                         TextEdit::singleline(&mut present_str).desired_width(260.0),
                                     )
-                                    .accessible_name(format!("Present in {}", scene.scene_id))
-                                    .changed()
-                                {
+                                    .accessible_name(format!("Present in {}", scene.scene_id));
+                                if field.changed() {
                                     scene.present_characters = present_str
                                         .split(',')
                                         .map(|s| s.trim().to_string())
                                         .filter(|s| !s.is_empty())
                                         .collect();
                                     self.dirty = true;
+                                }
+                                if field.has_focus() {
+                                    self.present = Some((idx, present_str));
                                 }
                             });
                             if !fact_ids.is_empty() {
@@ -470,9 +545,11 @@ impl Knowledge {
                 }
                 if let Some(idx) = remove_idx {
                     self.graph.scenes.remove(idx);
+                    self.present = None;
                     self.dirty = true;
                 }
                 if resort {
+                    self.present = None;
                     self.graph.scenes.sort_by_key(|s| s.syuzhet_order);
                 }
             });

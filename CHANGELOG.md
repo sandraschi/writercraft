@@ -12,6 +12,19 @@
 - "Not X, but Y" is also found when the verb comes back ("didn't carry freight; it carried ghosts"),
   after "didn't just" without a "but", and after a long denial that a noun answers ("They weren't
   the ... These were the ...").
+- A PDF is refused, with the letters named, when the text has letters its font lacks (Greek, Cyrillic,
+  Chinese, emoji). They used to become question marks.
+
+### Fixed
+
+- "Who knows what": quitting, opening another story, "New empty story" and "Load sample" ask before
+  unsaved changes are lost. Ctrl+S saves the story when it is on screen, also without a project.
+- A comma can be typed in the "Present" field of a scene, and a new fact no longer overwrites one with
+  the same id.
+- PDF: Central European letters, the euro sign, dashes and curly quotes are kept. Long links, titles
+  and code lines wrap; they used to leave the page or be cut. `_italic_` loses its marks, and a lone
+  `*` as in "5 * 3" stays.
+- Ctrl+S works for screenplays and sources when no project is open.
 
 ## 0.5.0 - 2026-12-26
 

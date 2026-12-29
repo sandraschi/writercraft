@@ -21,7 +21,7 @@ pub struct Board {
     selected: Option<usize>,
     changed: bool,
     trope_filter: String,
-    knowledge: Knowledge,
+    pub(crate) knowledge: Knowledge,
     /// Cards just replaced by a beat sheet, for "Bring the old cards back".
     replaced: Option<Vec<SceneCard>>,
 }
@@ -82,6 +82,11 @@ impl Board {
         sh.scenes_mut().push(card);
         self.selected = Some(sh.scenes().len() - 1);
         self.changed = true;
+    }
+
+    /// Whether "Who knows what" is the tab on screen.
+    pub fn shows_knowledge(&self) -> bool {
+        self.tab == Tab::Knowledge
     }
 
     /// Writes changed cards to the project. Called when typing has stopped, and before quitting.
