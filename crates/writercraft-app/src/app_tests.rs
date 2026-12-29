@@ -466,6 +466,77 @@ fn suggestions_and_ideas_become_notes() {
     assert!(!prompt.contains("The lamp dies."));
 }
 
+fn prompt(h: &mut Harness<'static, App>) -> String {
+    let app = h.state_mut();
+    app.desk.prompt(&app.sh)
+}
+
+fn note(h: &mut Harness<'static, App>, name: &str, text: &str) {
+    h.get_by_role_and_label(egui::accesskit::Role::TextInput, name)
+        .click();
+    h.run_steps(2);
+    h.event(Event::Text(text.into()));
+    h.run_steps(2);
+}
+
+#[test]
+fn notes_stay_with_their_chapter() {
+    let (mut h, dir) = empty_chapter();
+    note(&mut h, "Mood and tone", "slow dread");
+    note(&mut h, "The point of the chapter", "Nobody is coming.");
+    // Another chapter has notes of its own.
+    let app = h.state_mut();
+    app.desk.show_chapter(&mut app.sh, FILE);
+    act(&mut h, "pane.draft");
+    assert!(!prompt(&mut h).contains("slow dread"));
+    note(&mut h, "Mood and tone", "comic panic");
+    let app = h.state_mut();
+    app.desk.show_chapter(&mut app.sh, "02-the-light-stops.md");
+    h.run_steps(3);
+    let back = prompt(&mut h);
+    assert!(back.contains("slow dread") && back.contains("Nobody is coming."));
+    assert!(!back.contains("comic panic"));
+
+    // Quitting right after typing keeps the notes and asks nothing: the text has not changed.
+    act(&mut h, "file.quit");
+    assert!(h.state().may_close);
+    assert_eq!(on_disk(&dir), TEXT);
+    let mut h = window(Some(&dir), View::Desk);
+    act(&mut h, "pane.draft");
+    assert!(prompt(&mut h).contains("comic panic"));
+    let app = h.state_mut();
+    app.desk.show_chapter(&mut app.sh, "02-the-light-stops.md");
+    h.run_steps(3);
+    assert!(prompt(&mut h).contains("slow dread"));
+}
+
+#[test]
+fn notes_are_written_when_typing_stops() {
+    let (mut h, dir) = empty_chapter();
+    note(&mut h, "Mood and tone", "slow dread");
+    std::thread::sleep(std::time::Duration::from_millis(1200));
+    h.run_steps(3);
+    let meta = Project::open(&dir, &data_dir()).unwrap().meta;
+    assert_eq!(meta.notes["02-the-light-stops.md"].mood, "slow dread");
+    assert_eq!(meta.notes.len(), 1, "no entry for a chapter without notes");
+}
+
+#[test]
+fn notes_for_the_next_chapter_go_with_it() {
+    let dir = project();
+    let mut h = window(Some(&dir), View::Desk);
+    act(&mut h, "pane.draft");
+    note(&mut h, "Mood and tone", "slow dread");
+    let app = h.state_mut();
+    app.desk.add_chapter(&mut app.sh, "The light stops", "");
+    h.run_steps(3);
+    assert!(prompt(&mut h).contains("slow dread"));
+    let app = h.state_mut();
+    app.desk.show_chapter(&mut app.sh, FILE);
+    h.run_steps(3);
+    assert!(!prompt(&mut h).contains("slow dread"));
+}
+
 #[test]
 fn a_draft_goes_into_the_empty_chapter() {
     let (mut h, dir) = empty_chapter();

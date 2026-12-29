@@ -100,6 +100,7 @@ impl Desk {
     }
 
     pub(super) fn run(&mut self, sh: &mut Shared, after: After) {
+        self.keep_notes(sh);
         match after {
             After::Open(dir) => self.open(sh, &dir),
             After::New => {
@@ -136,6 +137,7 @@ impl Desk {
 
     /// Opens a project folder. Text of the project open before must be dealt with already.
     pub fn open(&mut self, sh: &mut Shared, dir: &Path) {
+        self.keep_notes(sh);
         let project = match Project::open(dir, &data_dir()) {
             Ok(p) => p,
             Err(e) => return sh.warn(e.to_string()),
@@ -165,6 +167,7 @@ impl Desk {
 
     pub fn show_chapter(&mut self, sh: &mut Shared, name: &str) {
         self.settle(sh);
+        self.keep_notes(sh);
         let Some(project) = &sh.project else { return };
         if !self.buffers.contains_key(name) {
             match project.read(name) {
@@ -177,6 +180,7 @@ impl Desk {
         }
         self.current = Some(name.to_string());
         self.preview = None;
+        self.load_notes(sh);
         self.reread(sh);
         // There is nothing to revise in an empty chapter.
         if self.is_blank() && self.pane == Pane::Revise {
@@ -337,6 +341,7 @@ impl Desk {
 
     /// Adds a chapter with this text under its heading. The text is not saved yet.
     pub fn add_chapter(&mut self, sh: &mut Shared, title: &str, text: &str) {
+        let notes = self.take_notes_for_next(sh);
         let Some(project) = &mut sh.project else {
             return;
         };
@@ -344,11 +349,19 @@ impl Desk {
             Ok(name) => {
                 self.counts.insert(name.clone(), (title.to_string(), 0));
                 self.show_chapter(sh, &name);
+                if let Some(notes) = notes {
+                    self.set_notes(notes);
+                }
                 if !text.is_empty() {
                     self.set_text(format!("{}{}\n", self.text(), text.trim()));
                 }
             }
-            Err(e) => sh.warn(e.to_string()),
+            Err(e) => {
+                if let Some(notes) = notes {
+                    self.set_notes(notes);
+                }
+                sh.warn(e.to_string());
+            }
         }
     }
 
@@ -382,6 +395,7 @@ impl Desk {
                 ui.ctx().request_repaint_after(rest);
             }
         }
+        self.keep_notes_after_pause(ui.ctx(), sh);
         if sh.project.is_none() {
             return self.start_page(ui, sh);
         }

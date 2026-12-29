@@ -8,9 +8,11 @@ use crate::style;
 use craft_biz_ui::markdown;
 use craft_biz_ui::skins::skin_card;
 use eframe::egui::{self, ScrollArea, TextEdit};
+use std::time::{Duration, Instant};
 use writercraft_core::companion::{
     drafting_prompt, ending, ideas_prompt, read_ideas, ChapterDraftRequest, ChapterPlan,
 };
+use writercraft_core::desk::ChapterNotes;
 use writercraft_narrative::SceneCard;
 
 /// How much of the text before it a model gets to read.
@@ -38,11 +40,21 @@ const MOODS: [&str; 8] = [
     "wonder",
 ];
 
+/// Notes are written to the project after this pause in typing.
+const PAUSE: Duration = Duration::from_millis(800);
+
+fn blank_notes() -> ChapterNotes {
+    ChapterNotes {
+        words: 1200,
+        ..Default::default()
+    }
+}
+
 pub struct DraftPane {
-    hints: String,
-    thesis: String,
-    tone: String,
-    words: usize,
+    /// Notes on the chapter that is shown; kept in the project file.
+    notes: ChapterNotes,
+    /// When they were last changed, until they are written.
+    noted: Option<Instant>,
     /// Go on with a chapter that has text already, instead of planning the one after it.
     go_on: bool,
     plan: Option<ChapterPlan>,
@@ -56,10 +68,8 @@ pub struct DraftPane {
 impl Default for DraftPane {
     fn default() -> Self {
         Self {
-            hints: String::new(),
-            thesis: String::new(),
-            tone: String::new(),
-            words: 1200,
+            notes: blank_notes(),
+            noted: None,
             go_on: false,
             plan: None,
             ideas: Vec::new(),
@@ -114,6 +124,59 @@ impl Desk {
         self.current.is_some() && self.report.words == 0
     }
 
+    /// Writes changed notes to the project file.
+    pub(super) fn keep_notes(&mut self, sh: &mut Shared) {
+        if self.draft.noted.take().is_none() {
+            return;
+        }
+        let (Some(project), Some(name)) = (&mut sh.project, &self.current) else {
+            return;
+        };
+        if self.draft.notes == blank_notes() {
+            project.meta.notes.remove(name);
+        } else {
+            let notes = self.draft.notes.clone();
+            project.meta.notes.insert(name.clone(), notes);
+        }
+        if let Err(e) = project.save_meta() {
+            sh.warn(format!("The notes were not saved: {e}"));
+        }
+    }
+
+    pub(super) fn keep_notes_after_pause(&mut self, ctx: &egui::Context, sh: &mut Shared) {
+        if let Some(noted) = self.draft.noted {
+            let rest = PAUSE.saturating_sub(noted.elapsed());
+            if rest.is_zero() {
+                self.keep_notes(sh);
+            } else {
+                ctx.request_repaint_after(rest);
+            }
+        }
+    }
+
+    /// Brings the notes of the current chapter into the "Write" tab.
+    pub(super) fn load_notes(&mut self, sh: &Shared) {
+        let saved = self.current.as_ref().zip(sh.project.as_ref());
+        let saved = saved.and_then(|(name, p)| p.meta.notes.get(name));
+        self.draft.notes = saved.cloned().unwrap_or_else(blank_notes);
+    }
+
+    /// Notes on "the chapter after this" move to that chapter once it is added.
+    pub(super) fn take_notes_for_next(&mut self, sh: &Shared) -> Option<ChapterNotes> {
+        let last = sh.project.as_ref()?.chapters.last() == self.current.as_ref();
+        let planned = last && !self.is_blank() && !self.draft.go_on;
+        if !planned || self.draft.notes == blank_notes() {
+            return None;
+        }
+        self.draft.noted = Some(Instant::now());
+        Some(std::mem::replace(&mut self.draft.notes, blank_notes()))
+    }
+
+    pub(super) fn set_notes(&mut self, notes: ChapterNotes) {
+        self.draft.notes = notes;
+        self.draft.noted = Some(Instant::now());
+    }
+
     /// The nearest chapter before this one that has text: its title and the text.
     fn chapter_before(&self, sh: &Shared) -> Option<(String, String)> {
         let project = sh.project.as_ref()?;
@@ -146,10 +209,10 @@ impl Desk {
                 .unwrap_or_default(),
             ending_excerpt: ending(&text, words),
             preceding_chapter_title: before,
-            writer_hints: self.draft.hints.clone(),
-            thesis: self.draft.thesis.clone(),
-            tone: self.draft.tone.clone(),
-            target_word_count: self.draft.words,
+            writer_hints: self.draft.notes.events.clone(),
+            thesis: self.draft.notes.point.clone(),
+            tone: self.draft.notes.mood.clone(),
+            target_word_count: self.draft.notes.words,
             open_claims: claims.into_iter().map(|c| c.claim_text).collect(),
             chapter_title: if this_one {
                 self.title()
@@ -209,15 +272,16 @@ impl Desk {
             });
         }
         ui.add_space(4.0);
-        let d = &mut self.draft;
+        let before = self.draft.notes.clone();
+        let d = &mut self.draft.notes;
         ui.horizontal(|ui| {
             ui.label("What happens or what is argued");
             if let Some(event) = suggest(ui, "Suggest events", &EVENTS) {
-                add_to(&mut d.hints, "\n", event);
+                add_to(&mut d.events, "\n", event);
             }
         });
         ui.add(
-            TextEdit::multiline(&mut d.hints)
+            TextEdit::multiline(&mut d.events)
                 .desired_rows(4)
                 .hint_text("One note per line, for example:\nA vengeful ghost appears")
                 .desired_width(f32::INFINITY),
@@ -226,17 +290,17 @@ impl Desk {
         ui.horizontal(|ui| {
             ui.label("Mood and tone");
             if let Some(mood) = suggest(ui, "Suggest moods", &MOODS) {
-                add_to(&mut d.tone, ", ", mood);
+                add_to(&mut d.mood, ", ", mood);
             }
         });
         ui.add(
-            TextEdit::singleline(&mut d.tone)
+            TextEdit::singleline(&mut d.mood)
                 .hint_text("For example: an atmosphere of deadly threat")
                 .desired_width(f32::INFINITY),
         )
         .accessible_name("Mood and tone");
         ui.label("The point of the chapter, in one sentence");
-        ui.add(TextEdit::singleline(&mut d.thesis).desired_width(f32::INFINITY))
+        ui.add(TextEdit::singleline(&mut d.point).desired_width(f32::INFINITY))
             .accessible_name("The point of the chapter");
         ui.horizontal(|ui| {
             ui.label("Length");
@@ -250,6 +314,9 @@ impl Desk {
         ui.add_space(6.0);
         ui.separator();
         self.model_buttons(ui, sh);
+        if self.draft.notes != before {
+            self.draft.noted = Some(Instant::now());
+        }
         let arrived = !self.draft.ideas.is_empty() || self.draft.answer.is_some();
         if std::mem::take(&mut self.draft.fresh) && arrived {
             ui.scroll_to_cursor(Some(egui::Align::Min));
@@ -335,7 +402,7 @@ impl Desk {
         ui.horizontal_wrapped(|ui| {
             if ui.button("Search the web and cite").clicked() {
                 task = Some(Task::Research {
-                    notes: self.draft.hints.clone(),
+                    notes: self.draft.notes.events.clone(),
                     excerpt: self.request(sh, 1).ending_excerpt,
                 });
             }
@@ -383,7 +450,8 @@ impl Desk {
         });
         if let Some(i) = used {
             let idea = self.draft.ideas.remove(i);
-            add_to(&mut self.draft.hints, "\n", &idea);
+            add_to(&mut self.draft.notes.events, "\n", &idea);
+            self.draft.noted = Some(Instant::now());
         }
     }
 

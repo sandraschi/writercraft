@@ -12,6 +12,8 @@
   scene cards. A chapter with text can be gone on with.
 - Drafts of tense scenes are less choppy: the prompt asks for a long, a few middling and one short
   sentence in each paragraph.
+- Notes in the tab "Write" are kept with each chapter, in `writercraft.json`. Notes for the chapter
+  after the last one move to it when it is added.
 
 ### Changed
 

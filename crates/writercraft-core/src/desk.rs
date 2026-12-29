@@ -8,6 +8,7 @@
 
 use crate::fleet_book::FleetBookAuditor;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use thiserror::Error;
@@ -60,6 +61,22 @@ pub struct ProjectMeta {
     pub target_words: usize,
     pub order: Vec<String>,
     pub scenes: Vec<SceneCard>,
+    /// Notes on chapters, by file name.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub notes: BTreeMap<String, ChapterNotes>,
+}
+
+/// What the writer noted before writing a chapter.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChapterNotes {
+    /// What happens or what is argued, one point per line.
+    pub events: String,
+    pub mood: String,
+    /// The point of the chapter, in one sentence.
+    pub point: String,
+    /// Words the chapter should have.
+    pub words: usize,
 }
 
 /// A chapter in memory. `base` is the text as it was on disk when it was read.
