@@ -1,0 +1,163 @@
+[
+  {
+    "place": "opening",
+    "author": "Jane Austen",
+    "work": "Pride and Prejudice",
+    "year": 1813,
+    "text": "It is a truth universally acknowledged, that a single man in possession of a good fortune must be in want of a wife."
+  },
+  {
+    "place": "opening",
+    "author": "Mary Shelley",
+    "work": "Frankenstein",
+    "year": 1818,
+    "text": "You will rejoice to hear that no disaster has accompanied the commencement of an enterprise which you have regarded with such evil forebodings. I arrived here yesterday, and my first task is to assure my dear sister of my welfare and increasing confidence in the success of my undertaking."
+  },
+  {
+    "place": "opening",
+    "author": "Charlotte Brontë",
+    "work": "Jane Eyre",
+    "year": 1847,
+    "text": "There was no possibility of taking a walk that day. We had been wandering, indeed, in the leafless shrubbery an hour in the morning; but since dinner (Mrs. Reed, when there was no company, dined early) the cold winter wind had brought with it clouds so sombre, and a rain so penetrating, that further outdoor exercise was now out of the question."
+  },
+  {
+    "place": "opening",
+    "author": "Emily Brontë",
+    "work": "Wuthering Heights",
+    "year": 1847,
+    "text": "1801—I have just returned from a visit to my landlord—the solitary neighbour that I shall be troubled with. This is certainly a beautiful country! In all England, I do not believe that I could have fixed on a situation so completely removed from the stir of society."
+  },
+  {
+    "place": "opening",
+    "author": "Charles Dickens",
+    "work": "David Copperfield",
+    "year": 1850,
+    "text": "Whether I shall turn out to be the hero of my own life, or whether that station will be held by anybody else, these pages must show. To begin my life with the beginning of my life, I record that I was born (as I have been informed and believe) on a Friday, at twelve o’clock at night."
+  },
+  {
+    "place": "opening",
+    "author": "Herman Melville",
+    "work": "Moby-Dick",
+    "year": 1851,
+    "text": "Call me Ishmael. Some years ago—never mind how long precisely—having little or no money in my purse, and nothing particular to interest me on shore, I thought I would sail about a little and see the watery part of the world."
+  },
+  {
+    "place": "opening",
+    "author": "Charles Dickens",
+    "work": "A Tale of Two Cities",
+    "year": 1859,
+    "text": "It was the best of times, it was the worst of times, it was the age of wisdom, it was the age of foolishness, it was the epoch of belief, it was the epoch of incredulity, it was the season of Light, it was the season of Darkness, it was the spring of hope, it was the winter of despair, we had everything before us, we had nothing before us, we were all going direct to Heaven, we were all going direct the other way--in short, the period was so far like the present period, that some of its noisiest authorities insisted on its being received, for good or for evil, in the superlative degree of comparison only."
+  },
+  {
+    "place": "opening",
+    "author": "Leo Tolstoy, translated by Constance Garnett",
+    "work": "Anna Karenina",
+    "year": 1878,
+    "text": "Happy families are all alike; every unhappy family is unhappy in its own way."
+  },
+  {
+    "place": "opening",
+    "author": "Mark Twain",
+    "work": "Adventures of Huckleberry Finn",
+    "year": 1884,
+    "text": "You don’t know about me without you have read a book by the name of The Adventures of Tom Sawyer; but that ain’t no matter. That book was made by Mr. Mark Twain, and he told the truth, mainly. There was things which he stretched, but mainly he told the truth. That is nothing. I never seen anybody but lied one time or another, without it was Aunt Polly, or the widow, or maybe Mary."
+  },
+  {
+    "place": "opening",
+    "author": "H. G. Wells",
+    "work": "The War of the Worlds",
+    "year": 1898,
+    "text": "No one would have believed in the last years of the nineteenth century that this world was being watched keenly and closely by intelligences greater than man’s and yet as mortal as his own; that as men busied themselves about their various concerns they were scrutinised and studied, perhaps almost as narrowly as a man with a microscope might scrutinise the transient creatures that swarm and multiply in a drop of water."
+  },
+  {
+    "place": "opening",
+    "author": "Joseph Conrad",
+    "work": "Heart of Darkness",
+    "year": 1899,
+    "text": "The Nellie, a cruising yawl, swung to her anchor without a flutter of the sails, and was at rest. The flood had made, the wind was nearly calm, and being bound down the river, the only thing for it was to come to and wait for the turn of the tide."
+  },
+  {
+    "place": "opening",
+    "author": "F. Scott Fitzgerald",
+    "work": "The Great Gatsby",
+    "year": 1925,
+    "text": "In my younger and more vulnerable years my father gave me some advice that I’ve been turning over in my mind ever since."
+  },
+  {
+    "place": "ending",
+    "author": "Mary Shelley",
+    "work": "Frankenstein",
+    "year": 1818,
+    "text": "He sprang from the cabin-window as he said this, upon the ice raft which lay close to the vessel. He was soon borne away by the waves and lost in darkness and distance."
+  },
+  {
+    "place": "ending",
+    "author": "Charlotte Brontë",
+    "work": "Jane Eyre",
+    "year": 1847,
+    "text": "“My Master,” he says, “has forewarned me. Daily He announces more distinctly,—‘Surely I come quickly!’ and hourly I more eagerly respond,—‘Amen; even so come, Lord Jesus!’”"
+  },
+  {
+    "place": "ending",
+    "author": "Emily Brontë",
+    "work": "Wuthering Heights",
+    "year": 1847,
+    "text": "I lingered round them, under that benign sky: watched the moths fluttering among the heath and harebells, listened to the soft wind breathing through the grass, and wondered how any one could ever imagine unquiet slumbers for the sleepers in that quiet earth."
+  },
+  {
+    "place": "ending",
+    "author": "Herman Melville",
+    "work": "Moby-Dick",
+    "year": 1851,
+    "text": "On the second day, a sail drew near, nearer, and picked me up at last. It was the devious-cruising Rachel, that in her retracing search after her missing children, only found another orphan."
+  },
+  {
+    "place": "ending",
+    "author": "Charles Dickens",
+    "work": "A Tale of Two Cities",
+    "year": 1859,
+    "text": "“It is a far, far better thing that I do, than I have ever done; it is a far, far better rest that I go to than I have ever known.”"
+  },
+  {
+    "place": "ending",
+    "author": "George Eliot",
+    "work": "Middlemarch",
+    "year": 1872,
+    "text": "But the effect of her being on those around her was incalculably diffusive: for the growing good of the world is partly dependent on unhistoric acts; and that things are not so ill with you and me as they might have been, is half owing to the number who lived faithfully a hidden life, and rest in unvisited tombs."
+  },
+  {
+    "place": "ending",
+    "author": "Mark Twain",
+    "work": "Adventures of Huckleberry Finn",
+    "year": 1884,
+    "text": "But I reckon I got to light out for the Territory ahead of the rest, because Aunt Sally she’s going to adopt me and sivilize me, and I can’t stand it. I been there before."
+  },
+  {
+    "place": "ending",
+    "author": "H. G. Wells",
+    "work": "The War of the Worlds",
+    "year": 1898,
+    "text": "And strangest of all is it to hold my wife’s hand again, and to think that I have counted her, and that she has counted me, among the dead."
+  },
+  {
+    "place": "ending",
+    "author": "Joseph Conrad",
+    "work": "Heart of Darkness",
+    "year": 1899,
+    "text": "The offing was barred by a black bank of clouds, and the tranquil waterway leading to the uttermost ends of the earth flowed sombre under an overcast sky—seemed to lead into the heart of an immense darkness."
+  },
+  {
+    "place": "ending",
+    "author": "James Joyce",
+    "work": "The Dead",
+    "year": 1914,
+    "text": "His soul swooned slowly as he heard the snow falling faintly through the universe and faintly falling, like the descent of their last end, upon all the living and the dead."
+  },
+  {
+    "place": "ending",
+    "author": "F. Scott Fitzgerald",
+    "work": "The Great Gatsby",
+    "year": 1925,
+    "text": "So we beat on, boats against the current, borne back ceaselessly into the past."
+  }
+]
