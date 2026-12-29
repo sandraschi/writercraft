@@ -64,7 +64,11 @@ pub fn kind_color(p: &SkinPalette, kind: FindingKind) -> Color32 {
         FindingKind::Triad
         | FindingKind::FilterWord
         | FindingKind::AdverbTag
-        | FindingKind::Passive => p.accent_a,
+        | FindingKind::Passive
+        | FindingKind::Comparison
+        | FindingKind::BodyFeeling
+        | FindingKind::VagueFeeling
+        | FindingKind::ToldMeaning => p.accent_a,
         FindingKind::Echo
         | FindingKind::LongSentence
         | FindingKind::SameOpening

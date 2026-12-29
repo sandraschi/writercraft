@@ -23,10 +23,14 @@ pub enum FindingKind {
     SameOpening,
     EvenRhythm,
     Staccato,
+    Comparison,
+    BodyFeeling,
+    VagueFeeling,
+    ToldMeaning,
 }
 
 impl FindingKind {
-    pub const ALL: [FindingKind; 12] = [
+    pub const ALL: [FindingKind; 16] = [
         Self::StockPhrase,
         Self::Contrast,
         Self::Triad,
@@ -39,6 +43,10 @@ impl FindingKind {
         Self::SameOpening,
         Self::EvenRhythm,
         Self::Staccato,
+        Self::Comparison,
+        Self::BodyFeeling,
+        Self::VagueFeeling,
+        Self::ToldMeaning,
     ];
 
     pub fn label(self) -> &'static str {
@@ -55,6 +63,10 @@ impl FindingKind {
             Self::SameOpening => "Same opening",
             Self::EvenRhythm => "Even rhythm",
             Self::Staccato => "Staccato",
+            Self::Comparison => "Heaped comparisons",
+            Self::BodyFeeling => "Feelings by body part",
+            Self::VagueFeeling => "Blended feelings",
+            Self::ToldMeaning => "Explained ending",
         }
     }
 
@@ -75,6 +87,14 @@ impl FindingKind {
             Self::SameOpening => "Three or more sentences in a row start with the same word.",
             Self::EvenRhythm => "Five sentences in a row of nearly the same length.",
             Self::Staccato => "Three or more very short sentences in a row, outside dialogue.",
+            Self::Comparison => "Two comparisons (like a, as if) within sixty words.",
+            Self::BodyFeeling => {
+                "Pounding hearts, tight jaws, white knuckles: the stock signs of feeling."
+            }
+            Self::VagueFeeling => {
+                "A mix of this and that, a sense of something, a wave of something else."
+            }
+            Self::ToldMeaning => "The last hundred words say what the story meant.",
         }
     }
 }
@@ -632,7 +652,7 @@ impl Pass<'_> {
 }
 
 /// For each word, whether it stands between double quotes. Quotes pair up within a paragraph.
-fn spoken_words(text: &str, prose: &Prose) -> Vec<bool> {
+pub(crate) fn spoken_words(text: &str, prose: &Prose) -> Vec<bool> {
     let mut inside = false;
     let mut spoken = Vec::with_capacity(prose.words.len());
     let mut at = 0;
@@ -680,6 +700,10 @@ pub fn revise(text: &str) -> RevisionReport {
     pass.echoes();
     pass.rhythm();
     pass.staccato();
+    for (kind, r, note) in crate::story_rules::marks(&prose) {
+        let (a, b) = (prose.words[r.start].start, prose.words[r.end - 1].end);
+        pass.add(kind, a, b, note.into());
+    }
     let mut findings = pass.out;
     findings.sort_by_key(|f| (f.start, f.end));
     let (mean, spread) = prose.rhythm();

@@ -4,7 +4,9 @@
 //! scene cards, Fountain scripts, BibTeX and open claims, Calibre search, and the essays.
 
 pub mod calibre;
+pub mod classics;
 pub mod companion;
+pub mod compare;
 pub mod continuation;
 pub mod delectation;
 pub mod desk;
@@ -19,6 +21,7 @@ mod pdf_text;
 pub mod readability;
 pub mod revision;
 pub mod scholar;
+mod story_rules;
 pub mod style_guide;
 pub mod text;
 pub mod wordfreq;
