@@ -10,6 +10,8 @@
   on this chapter. It takes what happens and the mood, with suggestions for both, and a model offers
   three ideas to choose from or a rough draft. The model reads the end of the text before and the
   scene cards. A chapter with text can be gone on with.
+- Drafts of tense scenes are less choppy: the prompt asks for a long, a few middling and one short
+  sentence in each paragraph.
 
 ### Changed
 

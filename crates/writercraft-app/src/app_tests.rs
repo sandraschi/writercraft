@@ -558,6 +558,10 @@ fn live_model_helps_with_an_empty_chapter() {
     assert!(text.starts_with("# The light stops\n\n"));
     assert_eq!(text.matches("\n# ").count(), 0, "a second title");
     assert!(text.split_whitespace().count() > 100);
+    // A tense scene used to come out at ten words a sentence, a quarter of them under six.
+    let report = writercraft_core::revision::revise(text);
+    println!("{:.1} words a sentence", report.mean_sentence);
+    assert!(report.mean_sentence > 12.0, "choppy");
 }
 
 fn until(h: &mut Harness<'static, App>, what: &str, ready: impl Fn(&App) -> bool) {

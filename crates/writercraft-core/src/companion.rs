@@ -209,8 +209,13 @@ pub fn drafting_prompt(req: &ChapterDraftRequest) -> String {
          you were not given, write [construction: what to look up] in its place.\n\
          - Plain words. No \"not X, but Y\", no lists of three by habit, no closing summary.\n\
          - Avoid delve, tapestry, testament to, pivotal, seamless and phrases like them.\n\
-         - Mix sentences of four words with sentences of thirty. Join actions that belong together \
-         in one sentence. Do not begin more than two sentences in a row with the same word.\n",
+         - Rhythm: vary the length of sentences on purpose. In each paragraph let one sentence run \
+         past thirty words, following an action through its cause and what comes of it; let others \
+         have ten to twenty; and let one be short, under six words, where it hits hardest. Never \
+         put two short sentences side by side: join them with while, until, because, which or so \
+         that.\n\
+         - Do not begin more than two sentences in a row with the same word. Write paragraphs of \
+         four to seven sentences.\n",
     );
     p.push_str(if title.is_empty() {
         "- Return the chapter as Markdown, starting with a # heading, and nothing else.\n"
