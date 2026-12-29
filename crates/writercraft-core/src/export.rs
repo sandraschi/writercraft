@@ -3,6 +3,7 @@
 //!
 //! Pure Rust, offline-first, zero external binaries required.
 
+use crate::pdf_text::{draw, fonts, missing, plain, tidy, wrap};
 use crate::text::Prose;
 use std::fmt::Write as _;
 
@@ -100,12 +101,6 @@ fn short_header(title: &str, author: &str) -> String {
         short_title.to_uppercase()
     };
     format!("{} / {}", last.to_uppercase(), slug)
-}
-
-fn strip_inline_md(s: &str) -> String {
-    s.replace("**", "")
-        .replace("__", "")
-        .replace(['*', '`'], "")
 }
 
 // ---------------------------------------------------------------------------
@@ -528,76 +523,23 @@ pre { font-family: monospace; white-space: pre-wrap; }\n";
 // 3. PDF 1.4 (.pdf) — pure-Rust Shunn manuscript PDF with Base-14 Courier
 // ---------------------------------------------------------------------------
 
-/// Encodes UTF-8 text into PDF WinAnsi (CP1252) literal string bytes.
-fn pdf_escape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len() + 8);
-    for ch in s.chars() {
-        let b: u8 = match ch {
-            '\\' => {
-                out.push_str("\\\\");
-                continue;
-            }
-            '(' => {
-                out.push_str("\\(");
-                continue;
-            }
-            ')' => {
-                out.push_str("\\)");
-                continue;
-            }
-            '\u{2014}' => b'-',
-            '\u{2013}' => b'-',
-            '\u{2018}' | '\u{2019}' => b'\'',
-            '\u{201C}' | '\u{201D}' => b'"',
-            '\u{2026}' => {
-                out.push_str("...");
-                continue;
-            }
-            c if (c as u32) >= 0x20 && (c as u32) <= 0x7E => c as u8,
-            c if (c as u32) >= 0xA0 && (c as u32) <= 0xFF => c as u8,
-            _ => b'?',
-        };
-        if b < 0x80 {
-            out.push(b as char);
-        } else {
-            let _ = write!(out, "\\{b:03o}");
-        }
-    }
-    out
-}
-
-fn wrap_words(text: &str, max_cols: usize, first_indent: usize) -> Vec<(usize, String)> {
-    let mut lines = Vec::new();
-    let mut cur = String::new();
-    let mut indent = first_indent;
-    let mut limit = max_cols.saturating_sub(indent).max(10);
-
-    for word in text.split_whitespace() {
-        if cur.is_empty() {
-            cur.push_str(word);
-        } else if cur.chars().count() + 1 + word.chars().count() <= limit {
-            cur.push(' ');
-            cur.push_str(word);
-        } else {
-            lines.push((indent, cur));
-            cur = word.to_string();
-            indent = 0;
-            limit = max_cols.max(10);
-        }
-    }
-    if !cur.is_empty() {
-        lines.push((indent, cur));
-    }
-    lines
+/// The letters of a manuscript that the PDF cannot show, each once.
+pub fn pdf_missing(title: &str, author: &str, markdown: &str) -> Vec<char> {
+    let header = short_header(title, author);
+    missing(&[title, author, &header, markdown].join("\n"))
 }
 
 /// Generates a clean, printable PDF 1.4 manuscript in Shunn Standard Manuscript Format
 /// (US Letter, 1-inch margins, 12pt Courier, double-spaced, running headers on pages 2+).
+/// Letters that Courier does not have come out as `?`; ask `pdf_missing` first.
 pub fn to_pdf(title: &str, author: &str, markdown: &str) -> Vec<u8> {
-    let book_title = if title.is_empty() { "Untitled" } else { title };
-    let book_author = if author.is_empty() { "Author" } else { author };
+    let book_title = tidy(if title.is_empty() { "Untitled" } else { title });
+    let book_author = tidy(if author.is_empty() { "Author" } else { author });
     let words = rounded_words(markdown);
-    let hdr_prefix = short_header(book_title, book_author);
+    let hdr_prefix: String = short_header(&book_title, &book_author)
+        .chars()
+        .take(55)
+        .collect();
 
     // US Letter: 612 x 792 pt; 1-inch margins => printable x in [72, 540] (468 pt).
     // 12pt Courier char width is 7.2 pt => 65 characters per line.
@@ -621,38 +563,36 @@ pub fn to_pdf(title: &str, author: &str, markdown: &str) -> Vec<u8> {
         if page_num > 1 {
             let hdr = format!("{hdr_prefix} / {page_num}");
             let hdr_x = (540.0 - (hdr.chars().count() as f32 * CHAR_W)).max(MARGIN_X);
-            let _ = writeln!(
-                cur_page,
-                "BT /F1 12 Tf 1 0 0 1 {hdr_x:.1} 748.0 Tm ({}) Tj ET",
-                pdf_escape(&hdr)
-            );
+            cur_page.push_str(&draw(hdr_x, 748.0, false, &hdr));
         }
         *y = TOP_Y;
     };
 
     let draw_line = |cur_page: &mut String, x: f32, y_pos: f32, bold: bool, text: &str| {
-        let font = if bold { "/F2" } else { "/F1" };
-        let _ = writeln!(
-            cur_page,
-            "BT {font} 12 Tf 1 0 0 1 {x:.1} {y_pos:.1} Tm ({}) Tj ET",
-            pdf_escape(text)
-        );
+        cur_page.push_str(&draw(x, y_pos, bold, text));
     };
+    let centred = |text: &str| (306.0 - (text.chars().count() as f32 * CHAR_W * 0.5)).max(MARGIN_X);
 
     // Page 1 header & title block
-    draw_line(&mut cur_page, MARGIN_X, y, false, book_author);
     let wc_str = format!("about {words} words");
-    let wc_x = (540.0 - (wc_str.chars().count() as f32 * CHAR_W)).max(MARGIN_X);
+    let wc_cols = wc_str.chars().count();
+    let wc_x = 540.0 - (wc_cols as f32 * CHAR_W);
     draw_line(&mut cur_page, wc_x, y, false, &wc_str);
-    y -= LEADING * 6.0;
+    let author_lines = wrap(&book_author, MAX_COLS.saturating_sub(wc_cols + 2), 0);
+    for (i, (_, line)) in author_lines.iter().enumerate() {
+        draw_line(&mut cur_page, MARGIN_X, y - LEADING * i as f32, false, line);
+    }
+    y -= LEADING * author_lines.len().max(5) as f32 + LEADING;
 
-    let title_x = (306.0 - (book_title.chars().count() as f32 * CHAR_W * 0.5)).max(MARGIN_X);
-    draw_line(&mut cur_page, title_x, y, true, book_title);
+    for (_, line) in wrap(&book_title, MAX_COLS, 0) {
+        draw_line(&mut cur_page, centred(&line), y, true, &line);
+        y -= LEADING;
+    }
+    for (_, line) in wrap(&format!("by {book_author}"), MAX_COLS, 0) {
+        draw_line(&mut cur_page, centred(&line), y, false, &line);
+        y -= LEADING;
+    }
     y -= LEADING;
-    let byline = format!("by {book_author}");
-    let by_x = (306.0 - (byline.chars().count() as f32 * CHAR_W * 0.5)).max(MARGIN_X);
-    draw_line(&mut cur_page, by_x, y, false, &byline);
-    y -= LEADING * 2.0;
 
     let mut first_chapter = true;
     for block in parse_blocks(markdown) {
@@ -663,21 +603,23 @@ pub fn to_pdf(title: &str, author: &str, markdown: &str) -> Vec<u8> {
                     y -= LEADING * 3.0;
                 }
                 first_chapter = false;
-                let clean = strip_inline_md(&h);
-                if y < BOTTOM_Y + LEADING * 2.0 {
-                    start_page(&mut pages, &mut cur_page, &mut y);
+                for (_, line) in wrap(&tidy(&plain(&h)), MAX_COLS, 0) {
+                    if y < BOTTOM_Y + LEADING * 2.0 {
+                        start_page(&mut pages, &mut cur_page, &mut y);
+                    }
+                    draw_line(&mut cur_page, centred(&line), y, true, &line);
+                    y -= LEADING;
                 }
-                let x = (306.0 - (clean.chars().count() as f32 * CHAR_W * 0.5)).max(MARGIN_X);
-                draw_line(&mut cur_page, x, y, true, &clean);
-                y -= LEADING * 2.0;
+                y -= LEADING;
             }
             Block::Subheading(h) => {
-                let clean = strip_inline_md(&h);
-                if y < BOTTOM_Y + LEADING {
-                    start_page(&mut pages, &mut cur_page, &mut y);
+                for (_, line) in wrap(&tidy(&plain(&h)), MAX_COLS, 0) {
+                    if y < BOTTOM_Y + LEADING {
+                        start_page(&mut pages, &mut cur_page, &mut y);
+                    }
+                    draw_line(&mut cur_page, MARGIN_X, y, true, &line);
+                    y -= LEADING;
                 }
-                draw_line(&mut cur_page, MARGIN_X, y, true, &clean);
-                y -= LEADING;
             }
             Block::SceneBreak => {
                 if y < BOTTOM_Y {
@@ -687,8 +629,7 @@ pub fn to_pdf(title: &str, author: &str, markdown: &str) -> Vec<u8> {
                 y -= LEADING;
             }
             Block::Quote(q) => {
-                let clean = strip_inline_md(&q);
-                for (_, line) in wrap_words(&clean, MAX_COLS.saturating_sub(10), 0) {
+                for (_, line) in wrap(&tidy(&plain(&q)), MAX_COLS.saturating_sub(10), 0) {
                     if y < BOTTOM_Y {
                         start_page(&mut pages, &mut cur_page, &mut y);
                     }
@@ -698,18 +639,25 @@ pub fn to_pdf(title: &str, author: &str, markdown: &str) -> Vec<u8> {
             }
             Block::Code(c) => {
                 for raw in c.lines() {
-                    if y < BOTTOM_Y {
-                        start_page(&mut pages, &mut cur_page, &mut y);
+                    let letters: Vec<char> = tidy(raw).chars().collect();
+                    // An empty line takes its space too.
+                    let pieces = letters.chunks(MAX_COLS - 5).map(|l| l.iter().collect());
+                    let mut lines: Vec<String> = pieces.collect();
+                    if lines.is_empty() {
+                        lines.push(String::new());
                     }
-                    let clipped: String = raw.chars().take(MAX_COLS - 5).collect();
-                    draw_line(&mut cur_page, MARGIN_X + 36.0, y, false, &clipped);
-                    y -= LEADING * 0.6;
+                    for line in lines {
+                        if y < BOTTOM_Y {
+                            start_page(&mut pages, &mut cur_page, &mut y);
+                        }
+                        draw_line(&mut cur_page, MARGIN_X + 36.0, y, false, &line);
+                        y -= LEADING * 0.6;
+                    }
                 }
                 y -= LEADING * 0.4;
             }
             Block::Paragraph(p) => {
-                let clean = strip_inline_md(&p);
-                for (indent, line) in wrap_words(&clean, MAX_COLS, 5) {
+                for (indent, line) in wrap(&tidy(&plain(&p)), MAX_COLS, 5) {
                     if y < BOTTOM_Y {
                         start_page(&mut pages, &mut cur_page, &mut y);
                     }
@@ -728,8 +676,8 @@ pub fn to_pdf(title: &str, author: &str, markdown: &str) -> Vec<u8> {
     pages.push(cur_page);
 
     // Assemble PDF objects:
-    // 1: Catalog, 2: Pages, 3: Font F1 (Courier), 4: Font F2 (Courier-Bold),
-    // then for each page i: (5 + 2*i) = Page obj, (6 + 2*i) = Content stream obj.
+    // 1: Catalog, 2: Pages, 3 to 6: Fonts F1 to F4 (see `pdf_text::fonts`),
+    // then for each page i: (7 + 2*i) = Page obj, (8 + 2*i) = Content stream obj.
     let mut pdf = Vec::new();
     pdf.extend_from_slice(b"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
     let mut offsets: Vec<usize> = vec![0]; // 1-based object table
@@ -746,7 +694,7 @@ pub fn to_pdf(title: &str, author: &str, markdown: &str) -> Vec<u8> {
     push_obj(b"<< /Type /Catalog /Pages 2 0 R >>");
 
     let kids: Vec<String> = (0..pages.len())
-        .map(|i| format!("{} 0 R", 5 + i * 2))
+        .map(|i| format!("{} 0 R", 7 + i * 2))
         .collect();
     let pages_obj = format!(
         "<< /Type /Pages /Kids [{}] /Count {} >>",
@@ -754,15 +702,14 @@ pub fn to_pdf(title: &str, author: &str, markdown: &str) -> Vec<u8> {
         pages.len()
     );
     push_obj(pages_obj.as_bytes());
-    push_obj(b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>");
-    push_obj(
-        b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>",
-    );
+    for font in fonts() {
+        push_obj(font.as_bytes());
+    }
 
     for (i, stream) in pages.iter().enumerate() {
-        let content_id = 6 + i * 2;
+        let content_id = 8 + i * 2;
         let page_obj = format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {content_id} 0 R >>"
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents {content_id} 0 R >>"
         );
         push_obj(page_obj.as_bytes());
         let stream_bytes = stream.as_bytes();

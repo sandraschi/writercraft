@@ -31,6 +31,8 @@ pub enum DeskError {
     OrderInBookToml,
     #[error("the output file must end in .html, .md or .typ")]
     Format,
+    #[error("No PDF was written, because its font lacks {0}. Export to .epub or .html instead")]
+    PdfLetters(String),
     #[error("{path}: {source}")]
     Io {
         path: PathBuf,
@@ -434,7 +436,24 @@ impl Project {
             Some("html") => crate::manuscript::to_html(title, author, &text).into_bytes(),
             Some("rtf") => crate::export::to_shunn_rtf(title, author, &text).into_bytes(),
             Some("epub") => crate::export::to_epub(title, author, &text),
-            Some("pdf") => crate::export::to_pdf(title, author, &text),
+            Some("pdf") => {
+                let missing = crate::export::pdf_missing(title, author, &text);
+                if !missing.is_empty() {
+                    let shown: Vec<String> = missing
+                        .iter()
+                        .take(8)
+                        .map(|c| format!("{c} (U+{:04X})", u32::from(*c)))
+                        .collect();
+                    let more = missing.len().saturating_sub(8);
+                    let rest = if more > 0 {
+                        format!(" and {more} more")
+                    } else {
+                        String::new()
+                    };
+                    return Err(DeskError::PdfLetters(shown.join(", ") + &rest));
+                }
+                crate::export::to_pdf(title, author, &text)
+            }
             Some("typ") => crate::scholar::ScholarAuditor::export_to_typst(
                 title,
                 &[author.as_str()],
@@ -608,6 +627,21 @@ mod tests {
             p.move_chapter(0, true),
             Err(DeskError::OrderInBookToml)
         ));
+    }
+
+    #[test]
+    fn a_pdf_with_letters_it_cannot_show_is_refused() {
+        let t = Tmp::new();
+        let p = t.project();
+        let mut b = p.read("01-chapter-one.md").unwrap();
+        b.text
+            .push_str("Say \u{41f}\u{440}\u{438}\u{432}\u{435}\u{442}.\n");
+        p.save(&mut b).unwrap();
+        let pdf = t.0.join("out.pdf");
+        let why = p.export(&pdf).unwrap_err().to_string();
+        assert!(why.contains('\u{41f}') && why.contains(".epub"), "{why}");
+        assert!(!pdf.exists());
+        p.export(&t.0.join("out.epub")).unwrap();
     }
 
     #[test]

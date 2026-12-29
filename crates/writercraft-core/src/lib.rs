@@ -15,6 +15,7 @@ pub mod fleet_harmonizer;
 pub mod fountain;
 pub mod idiolect;
 pub mod manuscript;
+mod pdf_text;
 pub mod readability;
 pub mod revision;
 pub mod scholar;
@@ -295,3 +296,7 @@ impl Default for WriterEngine {
         Self::new()
     }
 }
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod pdf_tests;
