@@ -5,7 +5,7 @@
 ### New
 
 - The revision pass marks staccato: three or more sentences of at most five words in a row, outside
-  dialogue. That makes twelve kinds of finding.
+  dialogue. That made twelve kinds of finding.
 - Help with an empty chapter. The tab "Write" (it was "Next chapter") opens by itself there and works
   on this chapter. It takes what happens and the mood, with suggestions for both, and a model offers
   three ideas to choose from or a rough draft. The model reads the end of the text before and the
@@ -14,9 +14,17 @@
   sentence in each paragraph.
 - Notes in the tab "Write" are kept with each chapter, in `writercraft.json`. Notes for the chapter
   after the last one move to it when it is added.
+- Four more kinds of finding, for stories: heaped comparisons, feelings shown by stock body parts,
+  blended feelings ("a mix of gratitude and nostalgia"), and endings that explain themselves.
+- The tab "Compare" puts a chapter beside fourteen classic short stories (Poe, Chekhov, M. R. James,
+  Lovecraft and others), one of them, or a text file of yours. It has famous first and last lines, the
+  stories to read, and questions only the writer can answer. CLI `compare` and `classics`; MCP
+  `writercraft_compare`. `docs/PROSE_RULES.md` has the seven papers and the trial behind the rules.
 
 ### Changed
 
+- Rules for drafts: one comparison and one smell at most, plain names for feelings, an ending without a
+  lesson. An answer without any text is asked for again instead of being shown as a blank draft.
 - "Not X, but Y" is also found when the verb comes back ("didn't carry freight; it carried ghosts"),
   after "didn't just" without a "but", and after a long denial that a noun answers ("They weren't
   the ... These were the ...").

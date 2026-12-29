@@ -114,6 +114,7 @@ All tools are called over stdio (`writercraft-mcp`):
 | `writercraft_read_craft_essay` | `slug` | Reads the full text of a craft essay (dialectic, canon, frontier, tropes, publishing). |
 | `writercraft_frankenstein_beats` | `title`, `protagonist` | Generates the satirical Frankenstein Smorgasbord beat sheet combining Romance, Sci-Fi, Action, and Prestige Gloom. |
 | `writercraft_revise` | `text` | The revision pass: every finding with line, byte offsets and a note. |
+| `writercraft_compare` | `text`, `with` (one story, optional) | The text beside the classic stories: nine counts, their range and advice. Needs 300 words. |
 | `writercraft_project` | `project_dir` | Title, author, chapter order, word counts and target of a project. |
 | `writercraft_epistemic_validate` | `graph` (optional) | Finds people who act on facts they have not learned. Without `graph`: the sample, as a pattern. |
 | `writercraft_idiolect_audit` | see the tool schema | How the characters of a Fountain script speak, and slips of point of view. |
@@ -126,5 +127,8 @@ writercraft-cli new "The Lighthouse Ledger" --author "A. Writer"
 writercraft-cli project the-lighthouse-ledger
 writercraft-cli revise the-lighthouse-ledger/chapters/01-chapter-one.md
 writercraft-cli revise chapter.md --json
+writercraft-cli compare chapter.md
+writercraft-cli compare chapter.md --with older-chapter.md
+writercraft-cli classics endings
 writercraft-cli export the-lighthouse-ledger ledger.html   # or .md, .typ
 ```

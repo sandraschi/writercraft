@@ -29,8 +29,12 @@ Each entry gives the place in the window, then the command line and the MCP tool
 
 - **Writing desk**: chapters, word target, find and replace, versions, only-the-text mode.
   Window > Writing desk. CLI `new`, `project`; MCP `writercraft_project` (read only).
-- **Revision pass**: twelve kinds of question about your sentences, from stock phrases to even
-  rhythm. Write > Revise. CLI `revise`; MCP `writercraft_revise`.
+- **Revision pass**: sixteen kinds of question about your sentences, from stock phrases to
+  endings that explain themselves. Write > Revise. CLI `revise`; MCP `writercraft_revise`.
+- **Compare with the classics**: a chapter of 300 words or more beside fourteen famous short stories,
+  one of them, or a text file of your own: sentence openings, unevenness, names, comparisons, smells,
+  silence, speech. Also questions no program can answer, and famous first and last lines.
+  Write > Compare with the classics. CLI `compare`, `classics`; MCP `writercraft_compare`.
 - **Word frequency**: most used words; click one to go to it. Write > Word frequency. CLI `freq`;
   MCP `writercraft_word_frequency`.
 - **Write a chapter, with help**: opens by itself in an empty chapter. Say what happens and in what
@@ -75,6 +79,7 @@ everything but the text. Ctrl+K opens the command palette, which finds any comma
 ```powershell
 writercraft-cli new "The Lighthouse Ledger" --author "A. Writer"
 writercraft-cli revise the-lighthouse-ledger/chapters/01-chapter-one.md
+writercraft-cli compare the-lighthouse-ledger/chapters/01-chapter-one.md --with joyce-araby
 writercraft-cli export the-lighthouse-ledger ledger.html
 ```
 
@@ -95,6 +100,8 @@ The only one that writes a file is `writercraft_companion_syndicate`, into the f
 
 ## Tips & Tricks
 
+- "Compare" shows where a chapter differs from a hundred years of short stories. It cannot tell who or
+  what wrote a text, and it should never be used to accuse anyone.
 - Finish a chapter before you revise it. Turn the marks off with Ctrl+M while you write.
 - "Echoes" and "Passive voice" are off at the start because they find a great deal. Tick them for
   one last look at a finished chapter.

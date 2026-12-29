@@ -71,6 +71,14 @@ It is tempting to turn that into a score. We had one in this program and took it
 
 So the marks in WriterCraft ask questions. Did you mean three? Is this adverb doing something the line does not? When the answer is yes, leave the sentence alone and go on.
 
+## Beside other stories
+
+Seven studies of model prose, read for this program in December 2026, agree on less than you would think. Lists of forbidden words find next to nothing. What differs is larger. In one comparison of sixty thousand stories the narrator explained the theme in three model stories out of four, and in half of the human ones; feelings sat in throats and chests and were hardly ever called by name; the hero made peace with things at the end. Another study found that people cut from one thought to the next where a model builds a bridge.
+
+The tab "Compare" puts your chapter beside fourteen stories by people such as Poe, Chekhov and Mansfield, and shows where it falls outside their range. Falling outside is allowed. They are old, and they were not writing your book. If you would rather be measured against somebody else, give it a text of your own choice.
+
+It will not tell you who wrote a page. Nothing can for certain from the words alone, and programs that claim to have wrongly flagged people who write in a second language.
+
 ## What to hand over
 
 Some work suits the machine well.
@@ -114,6 +122,8 @@ If that skeleton still tells you where you are and who is speaking, the page is 
 ## Sources
 
 - Dmitry Kobak, Rita Gonzalez-Marquez, Emoke-Agnes Horvat and Jan Lause, "Delving into LLM-assisted writing in biomedical publications through excess vocabulary", [arXiv:2406.07016](https://arxiv.org/abs/2406.07016). Versions of the paper give the lower bound as 10 or 13.5 percent.
+- Jenna Russell and others, StoryScope, [arXiv:2604.03136](https://arxiv.org/abs/2604.03136), for the figures on stories. The other six papers are listed in the program's `docs/PROSE_RULES.md`.
+- Weixin Liang and others, "GPT detectors are biased against non-native English writers", *Patterns* 4(7), 2023.
 - Charles Dickens, *Bleak House*, chapter 1.
 - Aristotle, *Rhetoric*, book 1, chapter 2.
 

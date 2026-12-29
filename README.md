@@ -35,7 +35,8 @@ This page describes version 0.5.0. Finished downloads are on the
 |---|---|---|
 | Projects: chapters, order, word target | Implemented | Window and CLI; MCP reads only |
 | Earlier versions, crash recovery, conflict check | Implemented | Window |
-| Revision pass, twelve kinds of finding | Implemented | Rules for English |
+| Revision pass, sixteen kinds of finding | Implemented | Rules for English |
+| Comparison with fourteen classic stories, or with a text of your own | Implemented | Window, CLI and MCP; [where the rules come from](docs/PROSE_RULES.md) |
 | Find and replace, word frequency, rhythm strip | Implemented | Window; frequency also CLI and MCP |
 | Export to HTML, Markdown, Typst | Implemented | Window and CLI |
 | Export to PDF, EPUB, Shunn layout | Planned | Convert the Typst or HTML file for now |
@@ -149,6 +150,8 @@ just gates
 ./target/release/writercraft-cli.exe new "The Lighthouse Ledger" --author "A. Writer"
 ./target/release/writercraft-cli.exe project the-lighthouse-ledger
 ./target/release/writercraft-cli.exe revise the-lighthouse-ledger/chapters/01-chapter-one.md
+./target/release/writercraft-cli.exe compare the-lighthouse-ledger/chapters/01-chapter-one.md
+./target/release/writercraft-cli.exe classics openings
 ./target/release/writercraft-cli.exe export the-lighthouse-ledger ledger.html
 
 # Calibre
@@ -179,13 +182,14 @@ just gates
 
 ## FastMCP Server Tools (Port 14121 & stdio)
 
-`writercraft-mcp --stdio` has 25 tools and speaks JSON-RPC over stdio. It opens no port; 14121 is only reserved
+`writercraft-mcp --stdio` has 26 tools and speaks JSON-RPC over stdio. It opens no port; 14121 is only reserved
 for it in the fleet registry. It is written in Rust and does not use FastMCP. The full list with
 parameters is in [docs/TOOLS.md](docs/TOOLS.md). The ones used most:
 
 | Tool Name | Purpose |
 |---|---|
 | `writercraft_revise` | Every finding of the revision pass with its place and a note |
+| `writercraft_compare` | A text beside the classic stories: nine counts with their usual range |
 | `writercraft_project` | Chapters, order and word counts of a project |
 | `writercraft_claim_audit` | Open `[construction: ...]` notes |
 | `writercraft_word_frequency` | Most used words |
