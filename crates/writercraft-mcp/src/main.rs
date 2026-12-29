@@ -118,7 +118,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         "tools": [
                             {
                                 "name": "writercraft_revise",
-                                "description": "Revision pass over a text: stock phrases, contrast frames, lists of three, hedges, filter verbs, adverbs on dialogue, passives, echoes, long sentences, repeated openings, even rhythm. Every finding has line, byte offsets and a note. Changes nothing",
+                                "description": "Revision pass over a text: stock phrases, contrast frames, lists of three, hedges, filter verbs, adverbs on dialogue, passives, echoes, long sentences, repeated openings, even rhythm, staccato. Every finding has line, byte offsets and a note. Changes nothing",
                                 "inputSchema": {
                                     "type": "object",
                                     "properties": { "text": { "type": "string" } },

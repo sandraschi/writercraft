@@ -35,7 +35,7 @@ This page describes version 0.5.0. Finished downloads are on the
 |---|---|---|
 | Projects: chapters, order, word target | Implemented | Window and CLI; MCP reads only |
 | Earlier versions, crash recovery, conflict check | Implemented | Window |
-| Revision pass, eleven kinds of finding | Implemented | Rules for English |
+| Revision pass, twelve kinds of finding | Implemented | Rules for English |
 | Find and replace, word frequency, rhythm strip | Implemented | Window; frequency also CLI and MCP |
 | Export to HTML, Markdown, Typst | Implemented | Window and CLI |
 | Export to PDF, EPUB, Shunn layout | Planned | Convert the Typst or HTML file for now |

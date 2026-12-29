@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- The revision pass marks staccato: three or more sentences of at most five words in a row, outside
+  dialogue. That makes twelve kinds of finding.
+
+### Changed
+
+- "Not X, but Y" is also found when the verb comes back ("didn't carry freight; it carried ghosts"),
+  after "didn't just" without a "but", and after a long denial that a noun answers ("They weren't
+  the ... These were the ...").
+
 ## 0.5.0 - 2026-12-26
 
 ### New

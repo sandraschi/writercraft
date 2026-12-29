@@ -29,7 +29,7 @@ Each entry gives the place in the window, then the command line and the MCP tool
 
 - **Writing desk**: chapters, word target, find and replace, versions, only-the-text mode.
   Window > Writing desk. CLI `new`, `project`; MCP `writercraft_project` (read only).
-- **Revision pass**: eleven kinds of question about your sentences, from stock phrases to even
+- **Revision pass**: twelve kinds of question about your sentences, from stock phrases to even
   rhythm. Write > Revise. CLI `revise`; MCP `writercraft_revise`.
 - **Word frequency**: most used words; click one to go to it. Write > Word frequency. CLI `freq`;
   MCP `writercraft_word_frequency`.

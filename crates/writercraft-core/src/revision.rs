@@ -22,10 +22,11 @@ pub enum FindingKind {
     LongSentence,
     SameOpening,
     EvenRhythm,
+    Staccato,
 }
 
 impl FindingKind {
-    pub const ALL: [FindingKind; 11] = [
+    pub const ALL: [FindingKind; 12] = [
         Self::StockPhrase,
         Self::Contrast,
         Self::Triad,
@@ -37,6 +38,7 @@ impl FindingKind {
         Self::LongSentence,
         Self::SameOpening,
         Self::EvenRhythm,
+        Self::Staccato,
     ];
 
     pub fn label(self) -> &'static str {
@@ -52,6 +54,7 @@ impl FindingKind {
             Self::LongSentence => "Long sentences",
             Self::SameOpening => "Same opening",
             Self::EvenRhythm => "Even rhythm",
+            Self::Staccato => "Staccato",
         }
     }
 
@@ -71,6 +74,7 @@ impl FindingKind {
             Self::LongSentence => "More than forty-five words. Read it aloud once.",
             Self::SameOpening => "Three or more sentences in a row start with the same word.",
             Self::EvenRhythm => "Five sentences in a row of nearly the same length.",
+            Self::Staccato => "Three or more very short sentences in a row, outside dialogue.",
         }
     }
 }
@@ -208,10 +212,55 @@ const NOT_PASSIVE: &[&str] = &[
 const NOT_ADVERB: &[&str] = &[
     "only", "family", "reply", "early", "holy", "ugly", "lovely", "emily",
 ];
-const CONTRAST_STARTS: &[&str] = &["it", "this", "that", "they", "he", "she"];
+const CONTRAST_STARTS: &[&str] = &["it", "this", "that", "they", "he", "she", "these", "those"];
+const ARTICLES: &[&str] = &["the", "a", "an"];
+const IRREGULAR_PAST: &[(&str, &str)] = &[
+    ("feel", "felt"),
+    ("go", "went"),
+    ("make", "made"),
+    ("take", "took"),
+    ("come", "came"),
+    ("become", "became"),
+    ("give", "gave"),
+    ("see", "saw"),
+    ("know", "knew"),
+    ("think", "thought"),
+    ("say", "said"),
+    ("tell", "told"),
+    ("find", "found"),
+    ("keep", "kept"),
+    ("leave", "left"),
+    ("lose", "lost"),
+    ("bring", "brought"),
+    ("build", "built"),
+    ("hold", "held"),
+    ("mean", "meant"),
+    ("write", "wrote"),
+    ("speak", "spoke"),
+    ("stand", "stood"),
+    ("run", "ran"),
+];
 
 const ECHO_WINDOW: usize = 30;
 const LONG_SENTENCE: usize = 45;
+const STACCATO_WORDS: usize = 5;
+
+/// True when `past` is the past tense of `verb`: carry and carried, stop and stopped.
+fn is_past_of(past: &str, verb: &str) -> bool {
+    if IRREGULAR_PAST.contains(&(verb, past)) {
+        return true;
+    }
+    let Some(stem) = past.strip_suffix("ed") else {
+        return false;
+    };
+    let doubled = |s: &str| s.strip_prefix(verb).is_some_and(|x| verb.ends_with(x));
+    stem == verb
+        || verb.strip_suffix('e') == Some(stem)
+        || verb
+            .strip_suffix('y')
+            .is_some_and(|v| stem.strip_suffix('i') == Some(v))
+        || (stem.len() == verb.len() + 1 && doubled(stem))
+}
 
 struct Pass<'a> {
     text: &'a str,
@@ -297,27 +346,53 @@ impl Pass<'_> {
                             | "doesn't"
                             | "shouldn't"
                     );
-                if !after_be {
-                    return None;
-                }
+                let at = |from: &[Word], k: usize| {
+                    from.get(k).map(|x| x.norm.clone()).unwrap_or_default()
+                };
                 let restart = |from: &[Word]| {
-                    let first = from.first().map(|x| x.norm.as_str()).unwrap_or("");
-                    let second = from.get(1).map(|x| x.norm.as_str()).unwrap_or("");
-                    (CONTRAST_STARTS.contains(&first) && BE.contains(&second))
-                        || matches!(first, "it's" | "that's" | "they're" | "he's" | "she's")
+                    let (first, second) = (at(from, 0), at(from, 1));
+                    after_be
+                        && ((CONTRAST_STARTS.contains(&first.as_str())
+                            && BE.contains(&second.as_str()))
+                            || matches!(
+                                first.as_str(),
+                                "it's" | "that's" | "they're" | "he's" | "she's"
+                            ))
+                };
+                // "It didn't carry freight; it carried ghosts" and "He didn't just drive; he flew".
+                let answered = |from: &[Word]| {
+                    let (first, second) = (at(from, 0), at(from, 1));
+                    let subject = PRONOUNS.contains(&first.as_str())
+                        || CONTRAST_STARTS.contains(&first.as_str());
+                    let same_verb = word.norm == "didn't" && is_past_of(&second, next);
+                    let goes_further = intensified && !second.is_empty() && second != "didn't";
+                    subject && (same_verb || goes_further)
                 };
                 for j in i + 1..w.len().saturating_sub(1) {
                     let gap = &self.text[w[j].end..w[j + 1].start];
+                    let speech = gap.contains(['"', '\u{201c}', '\u{201d}']);
                     if gap.contains([',', ';', ':', '-', '\u{2013}', '\u{2014}'])
-                        && restart(&w[j + 1..])
+                        && (restart(&w[j + 1..]) || (!speech && answered(&w[j + 1..])))
                     {
                         return Some(s.end);
                     }
                 }
                 let next_s = prose.sentences.get(n + 1)?;
-                let close = !self.text[s.end..next_s.start].contains("\n\n");
-                (close && s.len() <= 14 && restart(&prose.words[next_s.words.clone()]))
-                    .then_some(next_s.end)
+                let between = &self.text[s.end..next_s.start];
+                if between.contains("\n\n") {
+                    return None;
+                }
+                let claim = &prose.words[next_s.words.clone()];
+                // A long denial counts when one noun answers another: "They weren't the ... .
+                // These were the ...".
+                let noun_for_noun = i <= 2
+                    && CONTRAST_STARTS.contains(&w[0].norm.as_str())
+                    && ARTICLES.contains(&next)
+                    && ARTICLES.contains(&at(claim, 2).as_str());
+                let speech = between.contains(['"', '\u{201c}', '\u{201d}']);
+                ((restart(claim) && (s.len() <= 14 || noun_for_noun))
+                    || (!speech && answered(claim)))
+                .then_some(next_s.end)
             });
             if let Some(end) = hit {
                 self.add(
@@ -514,15 +589,52 @@ impl Pass<'_> {
             }
         }
     }
+
+    fn staccato(&mut self) {
+        let prose = self.prose;
+        let s = &prose.sentences;
+        let spoken = spoken_words(self.text, prose);
+        let short = |i: usize| {
+            let first = s[i].words.start;
+            // A number first is most often the number of a list item.
+            s[i].len() <= STACCATO_WORDS
+                && !spoken[first]
+                && !prose.words[first]
+                    .norm
+                    .starts_with(|c: char| c.is_ascii_digit())
+        };
+        // Only a full stop and space may stand between: no quote, list mark or new paragraph.
+        let joined = |i: usize| {
+            let gap = &self.text[prose.words[s[i].words.end - 1].end..s[i + 1].start];
+            !gap.contains("\n\n")
+                && gap.contains(['.', '!', '?', '\u{2026}'])
+                && gap
+                    .chars()
+                    .all(|c| c.is_whitespace() || matches!(c, '.' | '!' | '?' | '\u{2026}'))
+        };
+        let mut i = 0;
+        while i < s.len() {
+            let mut j = i;
+            while j < s.len() && short(j) && (j == i || joined(j - 1)) {
+                j += 1;
+            }
+            if j - i >= 3 {
+                self.add(
+                    FindingKind::Staccato,
+                    s[i].start,
+                    s[j - 1].end,
+                    "Do they make one point together? Try it as one sentence.".into(),
+                );
+            }
+            i = j.max(i + 1);
+        }
+    }
 }
 
-/// Share of words that stand between double quotes. Quotes pair up within a paragraph.
-fn dialogue_share(text: &str, prose: &Prose) -> f64 {
-    if prose.words.is_empty() {
-        return 0.0;
-    }
+/// For each word, whether it stands between double quotes. Quotes pair up within a paragraph.
+fn spoken_words(text: &str, prose: &Prose) -> Vec<bool> {
     let mut inside = false;
-    let mut spoken = 0;
+    let mut spoken = Vec::with_capacity(prose.words.len());
     let mut at = 0;
     for w in &prose.words {
         let gap = &text[at..w.start];
@@ -538,11 +650,18 @@ fn dialogue_share(text: &str, prose: &Prose) -> f64 {
                 _ => {}
             }
         }
-        if inside {
-            spoken += 1;
-        }
+        spoken.push(inside);
         at = w.end;
     }
+    spoken
+}
+
+/// Share of words that stand between double quotes.
+fn dialogue_share(text: &str, prose: &Prose) -> f64 {
+    if prose.words.is_empty() {
+        return 0.0;
+    }
+    let spoken = spoken_words(text, prose).into_iter().filter(|x| *x).count();
     spoken as f64 / prose.words.len() as f64
 }
 
@@ -560,6 +679,7 @@ pub fn revise(text: &str) -> RevisionReport {
     pass.verbs();
     pass.echoes();
     pass.rhythm();
+    pass.staccato();
     let mut findings = pass.out;
     findings.sort_by_key(|f| (f.start, f.end));
     let (mean, spread) = prose.rhythm();
@@ -620,6 +740,101 @@ mod tests {
             "She did not go. It was raining.",
             FindingKind::Contrast
         ));
+    }
+
+    // Sentences a language model wrote on 2026-12-29 that the pass did not mark.
+    #[test]
+    fn contrast_with_a_past_tense_verb_said_twice() {
+        assert!(has(
+            "The 2:14 AM tram line didn\u{2019}t carry the weight of the city anymore; it carried its ghosts.",
+            FindingKind::Contrast
+        ));
+    }
+
+    #[test]
+    fn contrast_with_didnt_just_and_no_but() {
+        assert!(has(
+            "He didn't just drive passengers; he transported souls in transit.",
+            FindingKind::Contrast
+        ));
+    }
+
+    #[test]
+    fn contrast_after_a_long_denial_answered_by_these() {
+        assert!(has(
+            "They weren't the hurried businessmen of the morning rush or the exhausted students of \
+             the evening commute. These were the weavers of the night.",
+            FindingKind::Contrast
+        ));
+    }
+
+    #[test]
+    fn a_plain_negative_with_a_consequence_is_no_contrast() {
+        assert!(!has(
+            "He didn't have a key; he climbed in through the window.",
+            FindingKind::Contrast
+        ));
+        assert!(!has(
+            "The shops weren't open on the Sunday we arrived, so we ate what was left in the car. \
+             These were cold sandwiches.",
+            FindingKind::Contrast
+        ));
+        assert!(!has(
+            "\"He didn't just leave,\" she said.",
+            FindingKind::Contrast
+        ));
+    }
+
+    #[test]
+    fn past_tenses_are_matched_to_their_verbs() {
+        for (past, verb) in [
+            ("carried", "carry"),
+            ("moved", "move"),
+            ("stopped", "stop"),
+            ("looked", "look"),
+            ("felt", "feel"),
+        ] {
+            assert!(is_past_of(past, verb), "{past} {verb}");
+        }
+        assert!(!is_past_of("climbed", "have"));
+        assert!(!is_past_of("cared", "carry"));
+    }
+
+    fn staccato(text: &str) -> Vec<String> {
+        revise(text)
+            .findings
+            .into_iter()
+            .filter(|f| f.kind == FindingKind::Staccato)
+            .map(|f| f.text)
+            .collect()
+    }
+
+    #[test]
+    fn short_sentences_in_a_row_that_make_one_point_are_staccato() {
+        let found = staccato(
+            "We moved the cache to the second server last week and cut cold starts in half. \
+             No hacks. No workarounds. That is the real win.",
+        );
+        // As with every finding, the last full stop is not part of it.
+        assert_eq!(found, ["No hacks. No workarounds. That is the real win"]);
+    }
+
+    #[test]
+    fn list_items_and_one_long_speech_are_not_staccato() {
+        assert!(staccato("- Salt.\n- Rope.\n- Tar.\n").is_empty());
+        assert!(staccato("1. Salt.\n2. Rope.\n3. Tar.\n").is_empty());
+        assert!(staccato("\"Go. Run. Hide in the barn,\" said Ann.").is_empty());
+    }
+
+    #[test]
+    fn dialogue_and_a_single_short_sentence_are_not_staccato() {
+        assert!(
+            staccato("\"Where is he?\"\n\n\"Gone.\"\n\n\"When?\"\n\n\"Last night.\"").is_empty()
+        );
+        assert!(staccato(
+            "Nobody spoke. The train left at nine with half of its carriages empty and the heating off."
+        )
+        .is_empty());
     }
 
     #[test]

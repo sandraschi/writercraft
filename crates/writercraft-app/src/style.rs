@@ -68,7 +68,8 @@ pub fn kind_color(p: &SkinPalette, kind: FindingKind) -> Color32 {
         FindingKind::Echo
         | FindingKind::LongSentence
         | FindingKind::SameOpening
-        | FindingKind::EvenRhythm => p.accent_ok,
+        | FindingKind::EvenRhythm
+        | FindingKind::Staccato => p.accent_ok,
     }
 }
 
