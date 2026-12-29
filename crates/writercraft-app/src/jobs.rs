@@ -48,12 +48,24 @@ fn draft(prompt: String, cancel: &Cancel) -> Result<String, String> {
         max_tokens: 6000,
         num_ctx: Some(16384),
     };
-    let outcome =
-        chat::chat(&CraftAiConfig::load(), &request, cancel).map_err(|e| e.to_string())?;
-    match outcome.reply {
-        ChatReply::Text(text) => Ok(text),
-        ChatReply::ToolCalls { .. } => Err("the model asked for tools and wrote no text".into()),
+    let config = CraftAiConfig::load();
+    // A local model now and then answers with nothing, so it is asked once more.
+    for _ in 0..2 {
+        let outcome = chat::chat(&config, &request, cancel).map_err(|e| e.to_string())?;
+        match outcome.reply {
+            ChatReply::Text(text) if is_blank(&text) => {}
+            ChatReply::Text(text) => return Ok(text),
+            ChatReply::ToolCalls { .. } => {
+                return Err("the model asked for tools and wrote no text".into())
+            }
+        }
     }
+    Err("the model answered twice without any text; try again".into())
+}
+
+/// No prose at all, or only a heading.
+fn is_blank(text: &str) -> bool {
+    writercraft_core::text::Prose::read(text).words.is_empty()
 }
 
 impl Jobs {
@@ -135,5 +147,17 @@ impl Jobs {
         let done = self.running.as_ref()?.1.try_recv().ok()?;
         self.running = None;
         Some(done)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_blank;
+
+    #[test]
+    fn an_answer_without_prose_is_blank() {
+        assert!(is_blank(""));
+        assert!(is_blank("\n# The light stops\n\n"));
+        assert!(!is_blank("# The light stops\n\nShe wrote it down."));
     }
 }
