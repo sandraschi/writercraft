@@ -39,6 +39,7 @@ emitted by `writercraft-cli commands` and carried as `@id` rows in `i18n/en.tsv`
 | `write.previous` | Previous finding | Write |
 | `pane.revise` | Revise | Write |
 | `pane.draft` | Write a chapter, with help | Write |
+| `pane.compare` | Compare with the classics | Write |
 | `pane.words` | Word frequency | Write |
 | `pane.versions` | Earlier versions | Write |
 | `beats.romance` | Romance | Write |

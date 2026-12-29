@@ -1,5 +1,6 @@
 //! The writing desk: chapters on the left, the text in the middle, one tool on the right.
 
+use super::desk_compare::ComparePane;
 use super::desk_dialogs::{sample, Dialog};
 use super::desk_find::Find;
 use super::desk_panes::{Pane, WordsPane};
@@ -54,6 +55,7 @@ pub struct Desk {
     pub pane: Pane,
     pub draft: DraftPane,
     pub words: WordsPane,
+    pub compare: ComparePane,
     pub versions: Vec<Version>,
     pub preview: Option<(Version, String)>,
     pub only_text: bool,
@@ -246,6 +248,7 @@ impl Desk {
         self.selected = None;
         self.edited = None;
         self.words.report = None;
+        self.compare.result = None;
         self.remark(&sh.settings);
     }
 

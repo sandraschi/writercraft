@@ -13,16 +13,24 @@ pub enum Pane {
     #[default]
     Revise,
     Draft,
+    Compare,
     Words,
     Versions,
 }
 
 impl Pane {
-    const ALL: [Pane; 4] = [Self::Revise, Self::Draft, Self::Words, Self::Versions];
+    const ALL: [Pane; 5] = [
+        Self::Revise,
+        Self::Draft,
+        Self::Compare,
+        Self::Words,
+        Self::Versions,
+    ];
     fn label(self) -> &'static str {
         match self {
             Self::Revise => "Revise",
             Self::Draft => "Write",
+            Self::Compare => "Compare",
             Self::Words => "Words",
             Self::Versions => "Versions",
         }
@@ -31,6 +39,7 @@ impl Pane {
         Some(match id {
             "revise" => Self::Revise,
             "draft" => Self::Draft,
+            "compare" => Self::Compare,
             "words" => Self::Words,
             "versions" => Self::Versions,
             _ => return None,
@@ -80,6 +89,7 @@ impl Desk {
                     .auto_shrink([false, false])
                     .show(ui, |ui| self.draft_pane(ui, sh));
             }
+            Pane::Compare => self.compare_pane(ui, sh),
             Pane::Words => self.words_pane(ui, sh),
             Pane::Versions => self.versions_pane(ui, sh),
         }

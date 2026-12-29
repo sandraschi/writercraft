@@ -480,6 +480,43 @@ fn note(h: &mut Harness<'static, App>, name: &str, text: &str) {
 }
 
 #[test]
+fn a_chapter_is_compared_with_the_classics() {
+    let dir = project();
+    let mut h = window(Some(&dir), View::Desk);
+    act(&mut h, "pane.compare");
+    // The sample chapter is shorter than a comparison needs.
+    assert_eq!(h.state().desk.compare.result, Some(None));
+    h.get_by_label("A comparison needs at least 300 words of prose on both sides.");
+    h.get_by_label("Questions for you").click();
+    h.run_steps(10);
+    h.get_by_label_contains("What in it could only come from you");
+
+    let page = "She crossed the room like a ghost. She smelled the salt in the cold air.\n\n";
+    let app = h.state_mut();
+    app.desk.set_text(page.repeat(40));
+    std::thread::sleep(std::time::Duration::from_millis(700));
+    h.run_steps(5);
+    let all = h.state().desk.compare.result.clone().unwrap().unwrap();
+    assert!(all.outside() >= 4, "{all:?}");
+    h.get_by_label("Different first words");
+
+    let app = h.state_mut();
+    app.desk.compare.with = Some("joyce-araby");
+    app.desk.compare.result = None;
+    h.run_steps(3);
+    let one = h.state().desk.compare.result.clone().unwrap().unwrap();
+    assert_eq!(one.reference, "Araby by James Joyce");
+    assert_ne!(one.rows, all.rows);
+
+    let app = h.state_mut();
+    app.desk.compare.own = Some(("mine.md".into(), page.repeat(40)));
+    app.desk.compare.result = None;
+    h.run_steps(3);
+    let own = h.state().desk.compare.result.clone().unwrap().unwrap();
+    assert_eq!((own.reference.as_str(), own.outside()), ("mine.md", 0));
+}
+
+#[test]
 fn notes_stay_with_their_chapter() {
     let (mut h, dir) = empty_chapter();
     note(&mut h, "Mood and tone", "slow dread");
