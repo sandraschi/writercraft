@@ -109,6 +109,8 @@ function Invoke-CraftBuild {
         $rustupHome = if ($env:RUSTUP_HOME) { $env:RUSTUP_HOME } else { Join-Path $env:USERPROFILE '.rustup' }
         $repoDir = (Get-Location).Path
         $remaps = @(
+            # These flags replace those in .cargo/config.toml, so the static C runtime is repeated here.
+            "-Ctarget-feature=+crt-static",
             "--remap-path-prefix=$($env:USERPROFILE)=/home",
             "--remap-path-prefix=$cargoHome=/cargo",
             "--remap-path-prefix=$rustupHome=/rustup",
