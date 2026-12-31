@@ -473,7 +473,9 @@ impl App {
                             for f in ProseFont::ALL {
                                 ui.selectable_value(&mut s.prose_font, f, f.label());
                             }
-                        });
+                        })
+                        .response
+                        .accessible_name("Font for the text");
                     ui.add(
                         egui::Slider::new(&mut s.prose_size, 12.0..=36.0)
                             .text("size")
@@ -490,7 +492,9 @@ impl App {
                             for id in SkinId::ALL {
                                 ui.selectable_value(&mut skin, id, id.label());
                             }
-                        });
+                        })
+                        .response
+                        .accessible_name("Color theme");
                     if skin != self.skins.skin {
                         self.skins.select(skin);
                     }

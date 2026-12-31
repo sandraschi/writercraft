@@ -138,7 +138,9 @@ impl Calibre {
                         for (i, l) in libraries.iter().enumerate() {
                             search |= ui.selectable_value(&mut self.library, i, name(l)).clicked();
                         }
-                    });
+                    })
+                    .response
+                    .accessible_name("Calibre library");
                 let field = ui
                     .add(
                         TextEdit::singleline(&mut self.query)

@@ -50,7 +50,7 @@ pub fn info() -> AppInfo {
 
 const LIBRARIES: [(&str, &str, &str); 6] = [
     ("eframe", "0.37.0", "MIT OR Apache-2.0"),
-    ("craft-biz-ui", "0.3.11", "MIT OR Apache-2.0"),
+    ("craft-biz-ui", "0.3.13", "MIT OR Apache-2.0"),
     ("craft-ai-core", "0.1.0", "MIT OR Apache-2.0"),
     ("rusqlite", "0.43.0", "MIT"),
     ("rfd", "0.17.2", "MIT"),

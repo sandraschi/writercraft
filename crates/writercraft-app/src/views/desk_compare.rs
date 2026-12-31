@@ -66,7 +66,9 @@ impl Desk {
                     for s in &STORIES {
                         ui.selectable_value(&mut choice, Some(s.slug), name(s));
                     }
-                });
+                })
+                .response
+                .accessible_name("Story to compare with");
         });
         if choice != Some("") {
             pane.with = choice;

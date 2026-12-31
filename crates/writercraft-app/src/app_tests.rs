@@ -725,3 +725,18 @@ fn live_model_writes_a_draft_and_can_be_stopped() {
     h.get_by_label("Stop").click();
     until(&mut h, "stopped", |a| a.sh.jobs.running().is_none());
 }
+
+/// The library list arrives from a background search, so it is put in place here.
+#[test]
+fn the_calibre_view_with_a_library_names_every_control() {
+    let mut h = window(None, View::Calibre);
+    h.state_mut().calibre.libraries =
+        crate::shared::Load::Ready(vec![writercraft_core::calibre::CalibreLibraryInfo {
+            name: "Test".into(),
+            path: root().join("no-library").display().to_string(),
+            total_books: 3,
+            exists: false,
+        }]);
+    h.run_steps(4);
+    h.get_by_label("Calibre library");
+}
