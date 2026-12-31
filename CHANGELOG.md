@@ -34,6 +34,10 @@
   and leaves them, cuts them or suggests an edit, which you accept or refuse. The program checks each
   edit first and does not show one that brings in names or numbers, grows, adds a mark, or leaves the
   marks as they were. An accepted edit can be undone.
+- Short sentences in a row get a stricter treatment. The mark also finds runs with one sentence of up to
+  eight words, and three short sentences that open with the same word. A model may not answer such a
+  mark with "keep" or "cut": it has to join the sentences. A rough draft is checked before you see it,
+  and the model joins its own runs; the draft says how many, and quotes what is left.
 
 ### Changed
 

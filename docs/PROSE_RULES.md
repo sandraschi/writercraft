@@ -90,6 +90,24 @@ meaning, so read the old words beside the new ones. The answers differ from run 
 An earlier version of the prompt told the model only that good writers do all of this on purpose. It then
 kept both cases of "not X, but Y" it was shown. Asking what a reader would lose without the marked words worked better.
 
+## Short sentences in a row
+
+"No voices. No footsteps. No breath but her own." is the sign of machine prose readers notice first, so
+it gets three measures.
+
+- **The mark** covers three sentences in a row, outside dialogue and in one paragraph, when two have at
+  most five words and the third at most eight, or when all have at most eight and open with the same
+  word. The fourteen classics together have 16 such places in about 72,000 words, 7 of them in Poe's
+  "The Tell-Tale Heart"; the earlier limit of five words for all found 6.
+- **Advice** may not be "keep" or "cut" here. In the trial above the model kept that very
+  example. It has to join the sentences; you can still refuse.
+- **Drafts** are checked before you see them. Each run goes back to the model, twice at most. What it
+  cannot join stays and is quoted above the draft. If the model stops answering, the draft is kept.
+
+On 2026-12-31 gemma4:12b joined five of five examples, in about a second each. Four read well; one lost its
+sense ("No hacks or workarounds mean that is the real win"). The program cannot tell the difference.
+Three short sentences may become one list of three, which is then marked as such.
+
 ## Tried and dropped
 
 - **Richness of vocabulary** (different words in the first 300 of a stretch): 0.56 for the classics,

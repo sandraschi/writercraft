@@ -34,7 +34,8 @@ Each entry gives the place in the window, then the command line and the MCP tool
 - **Advice on marked passages**: in the tab "Revise", ask the model you chose about one mark or about
   all of them. It says what the marked words do in that place and leaves them, cuts them or suggests
   an edit; you accept or refuse each one. Edits that bring in names or numbers, grow, or leave the
-  marks as they were are not shown. Advice is not saved with the project. In the window only.
+  marks as they were are not shown. For short sentences in a row it has to suggest a joined version.
+  Advice is not saved with the project. In the window only.
 - **Compare with the classics**: a chapter of 300 words or more beside fourteen famous short stories,
   one of them, or a text file of your own: sentence openings, unevenness, names, comparisons, smells,
   silence, speech. Also questions no program can answer, and famous first and last lines.
@@ -43,7 +44,8 @@ Each entry gives the place in the window, then the command line and the MCP tool
   MCP `writercraft_word_frequency`.
 - **Write a chapter, with help**: opens by itself in an empty chapter. Say what happens and in what
   mood, or ask the model you chose for three ideas or a rough draft. It reads the text before and your
-  scene cards. Write > Write a chapter, with help. CLI `draft-next` and MCP
+  scene cards. Runs of short sentences in a draft are sent back to the model to be joined before you see
+  it; your own text is never changed that way. Write > Write a chapter, with help. CLI `draft-next` and MCP
   `writercraft_companion_draft` build the prompt only.
 - **Export**: the whole manuscript as a web page, Markdown or Typst. File > Export manuscript.
   CLI `export`.
