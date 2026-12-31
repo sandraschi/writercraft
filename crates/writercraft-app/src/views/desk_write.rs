@@ -61,6 +61,8 @@ pub struct DraftPane {
     ideas: Vec<String>,
     /// What a model or a search sent back, and what it was.
     answer: Option<(String, String)>,
+    /// What was done to that text on the way.
+    answer_note: String,
     /// Something has just arrived below the buttons: bring it into view.
     fresh: bool,
 }
@@ -74,6 +76,7 @@ impl Default for DraftPane {
             plan: None,
             ideas: Vec::new(),
             answer: None,
+            answer_note: String::new(),
             fresh: false,
         }
     }
@@ -255,6 +258,7 @@ impl Desk {
                     }
                 }
                 self.draft.answer = Some((done.title, text));
+                self.draft.answer_note = done.note;
             }
             Err(e) => sh.warn(format!("{}: {e}", done.title)),
         }
@@ -512,6 +516,9 @@ impl Desk {
                 &sh.p,
                 "Machine text. Check every fact and name before you keep it.",
             ));
+            if !self.draft.answer_note.is_empty() {
+                ui.label(style::dim(&sh.p, &self.draft.answer_note));
+            }
             ScrollArea::vertical()
                 .id_salt("answer")
                 .max_height(320.0)

@@ -5,7 +5,7 @@ use craft_ai_core::chat::{self, Cancel, ChatMessage, ChatReply, ChatRequest};
 use craft_ai_core::{deepseek, providers, CraftAiConfig};
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
-use writercraft_core::advice::{advise, Advice, Passage};
+use writercraft_core::advice::{advise, smooth, Advice, Passage, Smoothed};
 
 pub enum Task {
     /// Write a draft with the model set up in `~/.craft/ai_config.json`.
@@ -33,6 +33,8 @@ pub struct Advised {
 pub struct Done {
     pub title: String,
     pub result: Result<String, String>,
+    /// What was done to a draft on the way, and what is left to do.
+    pub note: String,
 }
 
 /// What is known about the model that would write a draft.
@@ -76,6 +78,20 @@ fn draft(prompt: String, cancel: &Cancel) -> Result<String, String> {
         }
     }
     Err("the model answered twice without any text; try again".into())
+}
+
+/// What the writer is told about the short sentences of a draft.
+fn smoothing_note(s: &Smoothed) -> String {
+    let mut note = Vec::new();
+    if s.joined > 0 {
+        let places = plural(s.joined, "place");
+        note.push(format!("Short sentences in a row were joined in {places}."));
+    }
+    if !s.left.is_empty() {
+        let left = s.left.join(".\" \"");
+        note.push(format!("Still short sentences in a row: \"{left}.\""));
+    }
+    note.join(" ")
 }
 
 /// Sends each piece of advice on as it comes. Returns what to say at the end.
@@ -170,8 +186,14 @@ impl Jobs {
         self.running = Some((title.clone(), rx, cancel.clone()));
         let ctx = ctx.clone();
         std::thread::spawn(move || {
+            let mut note = String::new();
             let result = match task {
-                Task::Draft { prompt } | Task::Ideas { prompt } => draft(prompt, &cancel),
+                Task::Draft { prompt } => draft(prompt, &cancel).map(|text| {
+                    let smoothed = smooth(&text, |prompt| draft(prompt, &cancel));
+                    note = smoothing_note(&smoothed);
+                    smoothed.text
+                }),
+                Task::Ideas { prompt } => draft(prompt, &cancel),
                 Task::Research { notes, excerpt } => {
                     let user = format!("Notes: {notes}\n\nChapter ending:\n{excerpt}");
                     deepseek::research(RESEARCH_RULES, &user)
@@ -193,7 +215,11 @@ impl Jobs {
                 } => ask_about(&chapter, &text, &passages, &cancel, &step),
                 Task::Ocr { path } => deepseek::ocr_file(&path).map_err(|e| e.to_string()),
             };
-            let _ = tx.send(Done { title, result });
+            let _ = tx.send(Done {
+                title,
+                result,
+                note,
+            });
             ctx.request_repaint();
         });
         Ok(())
@@ -218,7 +244,19 @@ impl Jobs {
 
 #[cfg(test)]
 mod tests {
-    use super::is_blank;
+    use super::{is_blank, smoothing_note, Smoothed};
+
+    #[test]
+    fn the_note_tells_what_was_joined_and_what_is_left() {
+        let mut s = Smoothed::default();
+        assert_eq!(smoothing_note(&s), "");
+        s.joined = 2;
+        let joined = "Short sentences in a row were joined in 2 places.";
+        assert_eq!(smoothing_note(&s), joined);
+        s.left = vec!["He ran. He fell. He lay still".into()];
+        let left = "Still short sentences in a row: \"He ran. He fell. He lay still.\"";
+        assert_eq!(smoothing_note(&s), format!("{joined} {left}"));
+    }
 
     #[test]
     fn an_answer_without_prose_is_blank() {

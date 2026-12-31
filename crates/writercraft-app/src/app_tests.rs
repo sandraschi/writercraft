@@ -390,9 +390,11 @@ fn a_model_answer_is_shown_and_kept_out_of_the_text() {
     let done = crate::jobs::Done {
         title: "Draft by a test".into(),
         result: Ok("Machine words.".into()),
+        note: "Short sentences in a row were joined in 2 places.".into(),
     };
     app.desk.take(done, &mut app.sh);
     h.run_steps(3);
+    h.get_by_label_contains("joined in 2 places");
     assert_eq!(h.state().desk.text(), TEXT);
     h.get_by_label("Append here").click();
     h.run_steps(3);
@@ -405,6 +407,7 @@ fn answer(h: &mut Harness<'static, App>, title: &str, text: &str) {
     let done = crate::jobs::Done {
         title: title.into(),
         result: Ok(text.into()),
+        note: String::new(),
     };
     app.desk.take(done, &mut app.sh);
     h.run_steps(3);
@@ -670,6 +673,12 @@ fn live_model_helps_with_an_empty_chapter() {
     let report = writercraft_core::revision::revise(text);
     println!("{:.1} words a sentence", report.mean_sentence);
     assert!(report.mean_sentence > 12.0, "choppy");
+    let runs = |f: &&writercraft_core::revision::Finding| {
+        f.kind == writercraft_core::revision::FindingKind::Staccato
+    };
+    let left: Vec<_> = report.findings.iter().filter(runs).collect();
+    println!("staccato left: {left:?}");
+    assert!(left.len() <= 1, "short sentences in a row");
 }
 
 fn until(h: &mut Harness<'static, App>, what: &str, ready: impl Fn(&App) -> bool) {
