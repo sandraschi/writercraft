@@ -3,6 +3,7 @@
 //! Projects and saving (`desk`), the revision pass (`revision`), style and readability,
 //! scene cards, Fountain scripts, BibTeX and open claims, Calibre search, and the essays.
 
+pub mod advice;
 pub mod calibre;
 pub mod classics;
 pub mod companion;
