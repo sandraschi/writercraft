@@ -740,3 +740,114 @@ fn the_calibre_view_with_a_library_names_every_control() {
     h.run_steps(4);
     h.get_by_label("Calibre library");
 }
+
+/// The chapter with advice on its two sentences: an edit for the first, none for the second.
+fn with_advice() -> (Harness<'static, App>, PathBuf) {
+    let dir = project();
+    let mut h = window(Some(&dir), View::Desk);
+    let findings = &h.state().desk.report.findings;
+    let passages = writercraft_core::advice::passages(TEXT, findings);
+    let edits = [Some("He began to dig.".to_string()), None];
+    assert_eq!(passages.len(), edits.len());
+    for (passage, edit) in passages.into_iter().zip(edits) {
+        h.state_mut().desk.advised(crate::jobs::Advised {
+            chapter: FILE.into(),
+            advice: writercraft_core::advice::Advice {
+                passage,
+                reason: "A worn word.".into(),
+                edit,
+                refused: None,
+            },
+        });
+    }
+    h.run_steps(3);
+    (h, dir)
+}
+
+#[test]
+fn an_edit_is_taken_only_with_a_click_and_can_be_undone() {
+    let (mut h, dir) = with_advice();
+    assert_eq!(h.state().desk.text(), TEXT);
+    h.get_by_label("He began to dig.");
+    h.get_by_label("Accept").click();
+    h.run_steps(4);
+    let new = TEXT.replace("delve", "dig");
+    assert_eq!(h.state().desk.text(), new);
+    assert_eq!(on_disk(&dir), TEXT, "nothing is saved without asking");
+    assert!(h.query_by_label("Accept").is_none());
+    act(&mut h, "edit.undo");
+    assert_eq!(h.state().desk.text(), TEXT);
+}
+
+#[test]
+fn a_refused_edit_leaves_the_text_and_is_not_asked_about_again() {
+    let (mut h, _) = with_advice();
+    h.state_mut().sh.jobs.model.ready = Some(true);
+    h.run_steps(2);
+    h.get_by_label("Refuse").click();
+    h.run_steps(3);
+    assert_eq!(h.state().desk.text(), TEXT);
+    h.get_by_label("The model would leave it as it is.");
+    h.get_by_label("Clear").click();
+    h.run_steps(3);
+    assert!(h.state().desk.advice.list.is_empty());
+    h.get_by_label("Ask about all 0");
+}
+
+#[test]
+fn advice_on_a_changed_passage_cannot_be_taken() {
+    let (mut h, _) = with_advice();
+    let app = h.state_mut();
+    app.desk.set_text(TEXT.replace("began to delve", "delved"));
+    h.run_steps(3);
+    h.get_by_label("You have changed this passage since.");
+    assert!(h.query_by_label("Accept").is_none());
+    // Advice that comes after its passage has gone is dropped.
+    let late = h.state_mut().desk.advice.list.remove(0);
+    let left = h.state().desk.advice.list.len();
+    h.state_mut().desk.advised(late);
+    assert_eq!(h.state().desk.advice.list.len(), left);
+}
+
+#[test]
+#[ignore = "asks a real language model"]
+fn live_model_advises_on_marked_passages() {
+    let mut h = window(None, View::Desk);
+    act(&mut h, "file.sample");
+    act(&mut h, "pane.revise");
+    h.state_mut().sh.jobs.check_model();
+    assert!(h.state().sh.jobs.model.local, "not a local model");
+    until(&mut h, "model found", |a| {
+        a.sh.jobs.model.ready == Some(true)
+    });
+    let before = h.state().desk.text().to_string();
+    h.get_by_label_contains("Ask about all").click();
+    h.run_steps(3);
+    until(&mut h, "first advice", |a| !a.desk.advice.list.is_empty());
+    assert!(h.state().sh.jobs.running().is_some(), "it comes one by one");
+    until(&mut h, "advice", |a| a.sh.jobs.running().is_none());
+    println!("{}", h.state().sh.status.0);
+    let list = &h.state().desk.advice.list;
+    for a in list.iter().map(|l| &l.advice) {
+        println!(
+            "- {}\n  {}\n  {:?} {:?}",
+            a.passage.text, a.reason, a.edit, a.refused
+        );
+    }
+    let edits = list.iter().filter(|l| l.advice.edit.is_some()).count();
+    assert!(
+        edits >= 3 && edits < list.len(),
+        "{edits} of {}",
+        list.len()
+    );
+    assert_eq!(h.state().desk.text(), before);
+    let marks = h.state().desk.report.findings.len();
+    for _ in 0..3 {
+        h.get_all_by_label("Accept").next().unwrap().click();
+        h.run_steps(3);
+    }
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    h.run_steps(5);
+    assert_ne!(h.state().desk.text(), before);
+    assert!(h.state().desk.report.findings.len() < marks);
+}

@@ -1,9 +1,11 @@
 //! Slow work on a second thread: calls to a language model. One at a time.
 
+use crate::shared::plural;
 use craft_ai_core::chat::{self, Cancel, ChatMessage, ChatReply, ChatRequest};
 use craft_ai_core::{deepseek, providers, CraftAiConfig};
 use std::path::PathBuf;
-use std::sync::mpsc::{channel, Receiver};
+use std::sync::mpsc::{channel, Receiver, Sender};
+use writercraft_core::advice::{advise, Advice, Passage};
 
 pub enum Task {
     /// Write a draft with the model set up in `~/.craft/ai_config.json`.
@@ -14,6 +16,18 @@ pub enum Task {
     Research { notes: String, excerpt: String },
     /// Read a scan with DeepSeek. The file leaves this computer.
     Ocr { path: PathBuf },
+    /// Ask the model about marked passages, one after the other.
+    Advice {
+        chapter: String,
+        text: String,
+        passages: Vec<Passage>,
+    },
+}
+
+/// Advice on one passage of a chapter. It arrives while the job still runs.
+pub struct Advised {
+    pub chapter: String,
+    pub advice: Advice,
 }
 
 pub struct Done {
@@ -33,6 +47,7 @@ pub struct Model {
 #[derive(Default)]
 pub struct Jobs {
     running: Option<(String, Receiver<Done>, Cancel)>,
+    advised: Option<Receiver<Advised>>,
     probe: Option<Receiver<bool>>,
     pub model: Model,
 }
@@ -61,6 +76,44 @@ fn draft(prompt: String, cancel: &Cancel) -> Result<String, String> {
         }
     }
     Err("the model answered twice without any text; try again".into())
+}
+
+/// Sends each piece of advice on as it comes. Returns what to say at the end.
+fn ask_about(
+    chapter: &str,
+    text: &str,
+    passages: &[Passage],
+    cancel: &Cancel,
+    tx: &Sender<Advised>,
+) -> Result<String, String> {
+    let (mut edits, mut unread) = (0, 0);
+    for passage in passages {
+        let mut gone = None;
+        let advice = advise(text, passage, |prompt| {
+            draft(prompt, cancel).inspect_err(|e| gone = Some(e.clone()))
+        });
+        if let Some(e) = gone {
+            return Err(e);
+        }
+        match advice {
+            Ok(advice) => {
+                edits += usize::from(advice.edit.is_some());
+                let chapter = chapter.to_string();
+                let _ = tx.send(Advised { chapter, advice });
+            }
+            Err(_) => unread += 1,
+        }
+    }
+    let read = passages.len() - unread;
+    let mut said = format!(
+        "{} looked at, {} suggested",
+        plural(read, "passage"),
+        plural(edits, "edit")
+    );
+    if unread > 0 {
+        said.push_str(&format!(", {} could not be read", plural(unread, "answer")));
+    }
+    Ok(said)
 }
 
 /// No prose at all, or only a heading.
@@ -108,9 +161,12 @@ impl Jobs {
             Task::Ideas { .. } => format!("Ideas by {}", self.model.label),
             Task::Research { .. } => "Research by DeepSeek".to_string(),
             Task::Ocr { .. } => "Page text by DeepSeek".to_string(),
+            Task::Advice { .. } => format!("Advice by {}", self.model.label),
         };
         let cancel = Cancel::new();
         let (tx, rx) = channel();
+        let (step, advised) = channel();
+        self.advised = Some(advised);
         self.running = Some((title.clone(), rx, cancel.clone()));
         let ctx = ctx.clone();
         std::thread::spawn(move || {
@@ -130,12 +186,22 @@ impl Jobs {
                         })
                         .map_err(|e| e.to_string())
                 }
+                Task::Advice {
+                    chapter,
+                    text,
+                    passages,
+                } => ask_about(&chapter, &text, &passages, &cancel, &step),
                 Task::Ocr { path } => deepseek::ocr_file(&path).map_err(|e| e.to_string()),
             };
             let _ = tx.send(Done { title, result });
             ctx.request_repaint();
         });
         Ok(())
+    }
+
+    /// Advice that has arrived since the last frame.
+    pub fn advised(&mut self) -> Vec<Advised> {
+        self.advised.iter().flat_map(|rx| rx.try_iter()).collect()
     }
 
     /// Call once per frame. Returns a job that has just ended.

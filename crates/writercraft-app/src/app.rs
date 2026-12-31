@@ -392,8 +392,14 @@ impl App {
             self.go(view);
         }
         if let Some(done) = self.sh.jobs.poll() {
+            // Advice waits where it belongs; other answers are brought into view.
+            if !done.title.starts_with("Advice") {
+                self.view = View::Desk;
+            }
             self.desk.take(done, &mut self.sh);
-            self.view = View::Desk;
+        }
+        for advised in self.sh.jobs.advised() {
+            self.desk.advised(advised);
         }
     }
 

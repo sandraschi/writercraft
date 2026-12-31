@@ -2,6 +2,7 @@ pub mod board;
 pub mod books;
 pub mod calibre;
 pub mod desk;
+mod desk_advice;
 mod desk_compare;
 pub mod desk_dialogs;
 pub mod desk_find;

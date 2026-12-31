@@ -156,11 +156,13 @@ impl Desk {
         if changed {
             self.remark(&sh.settings);
         }
+        self.advice_buttons(ui, sh);
         ui.separator();
         let mut pick = None;
         ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
+                self.advice_cards(ui, sh);
                 let mut shown = 0;
                 for (i, f) in self.report.findings.iter().enumerate() {
                     if sh.settings.hidden_kinds.contains(&f.kind) {

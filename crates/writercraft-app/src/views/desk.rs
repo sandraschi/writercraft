@@ -1,5 +1,6 @@
 //! The writing desk: chapters on the left, the text in the middle, one tool on the right.
 
+use super::desk_advice::AdvicePane;
 use super::desk_compare::ComparePane;
 use super::desk_dialogs::{sample, Dialog};
 use super::desk_find::Find;
@@ -46,7 +47,7 @@ pub struct Desk {
     pub readability: Option<ReadabilityAudit>,
     pub marks: Vec<Mark>,
     /// The text the marks belong to.
-    seen: String,
+    pub(super) seen: String,
     pub(super) edited: Option<Instant>,
     pub selected: Option<usize>,
     pub(super) jump: Option<Range<usize>>,
@@ -56,6 +57,7 @@ pub struct Desk {
     pub draft: DraftPane,
     pub words: WordsPane,
     pub compare: ComparePane,
+    pub advice: AdvicePane,
     pub versions: Vec<Version>,
     pub preview: Option<(Version, String)>,
     pub only_text: bool,
@@ -232,6 +234,7 @@ impl Desk {
             &FindingKind::ALL
         };
         self.marks = style::marks(&self.report.findings, hidden, self.selected);
+        self.find_passages(settings);
     }
 
     fn reread(&mut self, sh: &Shared) {
@@ -253,7 +256,7 @@ impl Desk {
     }
 
     /// Reads the text again after a pause in typing and puts it aside against a crash.
-    fn settle(&mut self, sh: &mut Shared) {
+    pub(super) fn settle(&mut self, sh: &mut Shared) {
         if self.edited.take().is_none() {
             return;
         }

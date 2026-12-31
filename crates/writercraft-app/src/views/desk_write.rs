@@ -240,6 +240,9 @@ impl Desk {
     /// A job has ended: show its text here, or say why there is none.
     pub fn take(&mut self, done: Done, sh: &mut Shared) {
         match done.result {
+            Ok(text) if done.title.starts_with("Advice") => {
+                sh.say(format!("{}: {text}", done.title));
+            }
             Ok(text) => {
                 sh.say(format!("{} is ready", done.title));
                 self.pane = Pane::Draft;
