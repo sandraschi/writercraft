@@ -8,6 +8,7 @@ use crate::text::{line_of, Prose, Word};
 use crate::wordfreq::default_stopwords;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum FindingKind {
@@ -86,7 +87,7 @@ impl FindingKind {
             Self::LongSentence => "More than forty-five words. Read it aloud once.",
             Self::SameOpening => "Three or more sentences in a row start with the same word.",
             Self::EvenRhythm => "Five sentences in a row of nearly the same length.",
-            Self::Staccato => "Three or more very short sentences in a row, outside dialogue.",
+            Self::Staccato => "Three or more short sentences in a row, outside dialogue.",
             Self::Comparison => "Two comparisons (like a, as if) within sixty words.",
             Self::BodyFeeling => {
                 "Pounding hearts, tight jaws, white knuckles: the stock signs of feeling."
@@ -264,6 +265,8 @@ const IRREGULAR_PAST: &[(&str, &str)] = &[
 const ECHO_WINDOW: usize = 30;
 const LONG_SENTENCE: usize = 45;
 const STACCATO_WORDS: usize = 5;
+/// One sentence of a staccato run may be this long.
+const STACCATO_LONGEST: usize = 8;
 
 /// True when `past` is the past tense of `verb`: carry and carried, stop and stopped.
 fn is_past_of(past: &str, verb: &str) -> bool {
@@ -614,14 +617,10 @@ impl Pass<'_> {
         let prose = self.prose;
         let s = &prose.sentences;
         let spoken = spoken_words(self.text, prose);
-        let short = |i: usize| {
-            let first = s[i].words.start;
-            // A number first is most often the number of a list item.
-            s[i].len() <= STACCATO_WORDS
-                && !spoken[first]
-                && !prose.words[first]
-                    .norm
-                    .starts_with(|c: char| c.is_ascii_digit())
+        let first = |i: usize| &prose.words[s[i].words.start].norm;
+        // A number first is most often the number of a list item.
+        let told = |i: usize| {
+            !spoken[s[i].words.start] && !first(i).starts_with(|c: char| c.is_ascii_digit())
         };
         // Only a full stop and space may stand between: no quote, list mark or new paragraph.
         let joined = |i: usize| {
@@ -632,21 +631,43 @@ impl Pass<'_> {
                     .chars()
                     .all(|c| c.is_whitespace() || matches!(c, '.' | '!' | '?' | '\u{2026}'))
         };
-        let mut i = 0;
-        while i < s.len() {
-            let mut j = i;
-            while j < s.len() && short(j) && (j == i || joined(j - 1)) {
-                j += 1;
+        // Three in a row: two of them very short, or all short with the same word first.
+        let beat = |i: usize| {
+            let three = i..i + 3;
+            let very = three
+                .clone()
+                .filter(|&k| s[k].len() <= STACCATO_WORDS)
+                .count();
+            three
+                .clone()
+                .all(|k| told(k) && s[k].len() <= STACCATO_LONGEST)
+                && joined(i)
+                && joined(i + 1)
+                && (very >= 2 || three.clone().all(|k| first(k) == first(i)))
+        };
+        let mut runs: Vec<Range<usize>> = Vec::new();
+        for i in (0..s.len().saturating_sub(2)).filter(|&i| beat(i)) {
+            match runs.last_mut() {
+                Some(run) if i < run.end => run.end = i + 3,
+                _ => runs.push(i..i + 3),
             }
-            if j - i >= 3 {
-                self.add(
-                    FindingKind::Staccato,
-                    s[i].start,
-                    s[j - 1].end,
-                    "Do they make one point together? Try it as one sentence.".into(),
-                );
+        }
+        for mut run in runs {
+            // An ordinary sentence before or after a run that stands without it is not part of it.
+            let extra =
+                |k: usize, next: usize| s[k].len() > STACCATO_WORDS && first(k) != first(next);
+            while run.len() > 3 && extra(run.end - 1, run.end - 2) {
+                run.end -= 1;
             }
-            i = j.max(i + 1);
+            while run.len() > 3 && extra(run.start, run.start + 1) {
+                run.start += 1;
+            }
+            self.add(
+                FindingKind::Staccato,
+                s[run.start].start,
+                s[run.end - 1].end,
+                "Do they make one point together? Try it as one sentence.".into(),
+            );
         }
     }
 }
@@ -843,6 +864,64 @@ mod tests {
         assert_eq!(found, ["No hacks. No workarounds. That is the real win"]);
     }
 
+    #[test]
+    fn a_slightly_longer_sentence_does_not_hide_staccato() {
+        assert_eq!(
+            staccato(
+                "No voices came. No footsteps came. There was no breath but her own. She waited."
+            ),
+            ["No voices came. No footsteps came. There was no breath but her own. She waited"]
+        );
+        // The same opening, one sentence past five words.
+        assert_eq!(
+            staccato("He knew the house. He knew the road. He knew what waited there now.").len(),
+            1
+        );
+        // The same opening, all of them past five words.
+        assert_eq!(
+            staccato(
+                "She thought of the empty house. She thought of the long road. She thought of \
+                 her brother's face."
+            )
+            .len(),
+            1
+        );
+    }
+
+    #[test]
+    fn the_classics_are_seldom_staccato() {
+        for s in &crate::classics::STORIES {
+            let n = staccato(s.text).len();
+            // Poe's madman talks like that; the others hardly ever do.
+            let most = if s.author.contains("Poe") { 8 } else { 4 };
+            assert!(n <= most, "{}: {n}", s.slug);
+        }
+    }
+
+    #[test]
+    fn an_ordinary_sentence_beside_staccato_is_not_part_of_it() {
+        assert_eq!(
+            staccato(
+                "She listened to the old house. No voices. No footsteps. No breath but her own. \
+                 Then she went up to the second floor."
+            ),
+            ["No voices. No footsteps. No breath but her own"]
+        );
+    }
+
+    #[test]
+    fn plain_short_sentences_that_differ_are_not_staccato() {
+        // Two of three past five words, with different openings.
+        assert!(staccato(
+            "The rain had stopped by the evening. Anna went down to the harbour. Nobody was there."
+        )
+        .is_empty());
+        // The same opening, but one of them runs on.
+        assert!(staccato(
+            "He took his hat. He took his stick. He took the path along the river to the mill."
+        )
+        .is_empty());
+    }
     #[test]
     fn list_items_and_one_long_speech_are_not_staccato() {
         assert!(staccato("- Salt.\n- Rope.\n- Tar.\n").is_empty());
