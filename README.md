@@ -47,6 +47,7 @@ This page describes version 0.5.0. Finished downloads are on the
 | Books with a `book.toml` | Implemented | Readability formulas are for English |
 | Calibre search | Implemented | Read only |
 | Drafting with a model | Implemented | Tested with Ollama and gemma4:12b |
+| Advice on marked passages, edits to accept or refuse | Implemented | Window; tested with Ollama and gemma4:12b |
 | Web research and text recognition | Partial | Need your own DeepSeek key; not tested against the live service |
 | Interface in other languages | Planned | English only |
 

@@ -31,6 +31,10 @@ Each entry gives the place in the window, then the command line and the MCP tool
   Window > Writing desk. CLI `new`, `project`; MCP `writercraft_project` (read only).
 - **Revision pass**: sixteen kinds of question about your sentences, from stock phrases to
   endings that explain themselves. Write > Revise. CLI `revise`; MCP `writercraft_revise`.
+- **Advice on marked passages**: in the tab "Revise", ask the model you chose about one mark or about
+  all of them. It says what the marked words do in that place and leaves them, cuts them or suggests
+  an edit; you accept or refuse each one. Edits that bring in names or numbers, grow, or leave the
+  marks as they were are not shown. Advice is not saved with the project. In the window only.
 - **Compare with the classics**: a chapter of 300 words or more beside fourteen famous short stories,
   one of them, or a text file of your own: sentence openings, unevenness, names, comparisons, smells,
   silence, speech. Also questions no program can answer, and famous first and last lines.
@@ -121,7 +125,8 @@ The only one that writes a file is `writercraft_companion_syndicate`, into the f
   tell a deliberate list of three from a careless one, and says nothing about whether a page is
   good. In other languages only the counts are of use.
 - **A cloud model receives what you send it.** The prompt for a chapter contains your notes, your
-  scene cards and the end of the text before. With a local model such as Ollama it stays on your
+  scene cards and the end of the text before; advice on a mark sends the paragraphs around it. With a
+  local model such as Ollama it stays on your
   machine.
   Research and text recognition go to DeepSeek and need your own key.
 - **Model answers never enter the text by themselves.** They appear in a box, and you choose to

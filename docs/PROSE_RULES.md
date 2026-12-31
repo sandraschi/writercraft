@@ -69,6 +69,27 @@ down to 2.2 measures outside the range, but brought sentences back to about twel
 drafts are worse to work with. Five versions were tried, with six drafts each; differences this small
 can be chance.
 
+## Advice from a model
+
+The tab "Revise" can ask a model about each marked passage. The model sees the paragraphs around it and
+the marks, and answers with a reason and an edit, "keep" or "cut". On 2026-12-31 gemma4:12b, on this
+computer, was asked about the first marked passages of four texts, once each:
+
+| Text | Passages | Edits suggested | Left alone | Edit refused by the program |
+| --- | --- | --- | --- | --- |
+| A scene written in the manner of a model | 9 | 7 | 2 | 0 |
+| The sample chapter, with faults put in | 9 | 5 | 4 | 0 |
+| M. R. James, "Oh, Whistle" | 10 | 3 | 5 | 2 |
+| Poe, "The Tell-Tale Heart" | 10 | 2 | 8 | 0 |
+
+So it mostly leaves the classics alone, but not always: both suggestions for Poe were worse than Poe.
+In James it put "a student" where the author had "a person not in the story". The program
+catches new names and numbers, growth, new marks and changed quotation marks. It cannot catch a changed
+meaning, so read the old words beside the new ones. The answers differ from run to run.
+
+An earlier version of the prompt told the model only that good writers do all of this on purpose. It then
+kept both cases of "not X, but Y" it was shown. Asking what a reader would lose without the marked words worked better.
+
 ## Tried and dropped
 
 - **Richness of vocabulary** (different words in the first 300 of a stretch): 0.56 for the classics,
