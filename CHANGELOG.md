@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- Advice on marked passages, in the tab "Revise": a model says what the marked words do in that place
+  and leaves them, cuts them or suggests an edit, which you accept or refuse. The program checks each
+  edit first and does not show one that brings in names or numbers, grows, adds a mark, or leaves the
+  marks as they were. An accepted edit can be undone.
+- Short sentences in a row get a stricter treatment. The mark also finds runs with one sentence of up to
+  eight words, and three short sentences that open with the same word. A model may not answer such a
+  mark with "keep" or "cut": it has to join the sentences. A rough draft is checked before you see it,
+  and the model joins its own runs; the draft says how many, and quotes what is left.
+
 ## 0.6.0 - 2026-12-31
 
 - New: tab Write helps with an empty or unfinished chapter: three ideas to choose from or a rough draft, from a language model you choose. Notes are kept with each chapter.
@@ -30,14 +43,6 @@
   Lovecraft and others), one of them, or a text file of yours. It has famous first and last lines, the
   stories to read, and questions only the writer can answer. CLI `compare` and `classics`; MCP
   `writercraft_compare`. `docs/PROSE_RULES.md` has the seven papers and the trial behind the rules.
-- Advice on marked passages, in the tab "Revise": a model says what the marked words do in that place
-  and leaves them, cuts them or suggests an edit, which you accept or refuse. The program checks each
-  edit first and does not show one that brings in names or numbers, grows, adds a mark, or leaves the
-  marks as they were. An accepted edit can be undone.
-- Short sentences in a row get a stricter treatment. The mark also finds runs with one sentence of up to
-  eight words, and three short sentences that open with the same word. A model may not answer such a
-  mark with "keep" or "cut": it has to join the sentences. A rough draft is checked before you see it,
-  and the model joins its own runs; the draft says how many, and quotes what is left.
 
 ### Changed
 
