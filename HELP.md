@@ -108,6 +108,9 @@ The only one that writes a file is `writercraft_companion_syndicate`, into the f
 
 - "Compare" shows where a chapter differs from a hundred years of short stories. It cannot tell who or
   what wrote a text, and it should never be used to accuse anyone.
+- Ask a model about one marked passage, not the whole chapter, and stop after one pass. In the
+  SlopBench study (`arXiv:2612.40127`), frontier model judges chose sixteen-round whole-essay
+  revisions 69 to 100% of the time while blinded human readers chose them 8.0% of the time.
 - Finish a chapter before you revise it. Turn the marks off with Ctrl+M while you write.
 - "Echoes" and "Passive voice" are off at the start because they find a great deal. Tick them for
   one last look at a finished chapter.
@@ -133,6 +136,8 @@ The only one that writes a file is `writercraft_companion_syndicate`, into the f
   Research and text recognition go to DeepSeek and need your own key.
 - **Model answers never enter the text by themselves.** They appear in a box, and you choose to
   append them or not. Check every fact in them.
+- **A model is a poor judge of its own polish.** WriterCraft never asks a model to score a chapter
+  or rewrite it in rounds. Read every suggested edit beside your own words and stop after one pass.
 - **Replace all changes the whole chapter.** Ctrl+Z takes it back, and so does an earlier version.
 - **Closing after a crash is safe.** Unsaved text is set aside every few moments while you type and
   offered to you the next time.

@@ -1,6 +1,6 @@
 # Where the prose rules come from
 
-Written on 2026-12-30, after reading seven papers in full and trying every rule on human and model
+Written on 2026-12-30 (updated 2026-12-31), after reading eight papers in full and trying every rule on human and model
 stories. It says what each rule rests on, what was tried and dropped, and what none of this can do.
 
 ## What it cannot do
@@ -22,6 +22,7 @@ the range, and stops there.
 | [2606.04177](https://arxiv.org/abs/2606.04177) Linguistic features | Only richness of vocabulary holds across models and topics, and it depends on length | Comparing in equal stretches of 500 words. The richness itself was dropped, see below |
 | [2509.19163](https://arxiv.org/abs/2509.19163) Measuring AI Slop | Experts judge by relevance, density and tone and often disagree; a model cannot find the passages they mark | No model is asked to score a text |
 | [2606.12073](https://arxiv.org/abs/2606.12073) That's AI Slop, You Bot | Accusations do not follow the features of the text | The wording of every message: a difference, not a verdict |
+| [2612.40127](https://arxiv.org/abs/2612.40127) SlopBench | Fifty essays put through sixteen rounds of whole-essay critique and revision by a frontier model: Claude judges chose the revised draft 98 to 100% of the time and GPT judges 69 to 86%, while 273 blinded human readers chose it in 8.0% of comparisons | Advice works on one marked passage at a time, once; there is no whole-chapter rewrite loop and no model judge |
 
 Two warnings about the evidence. StoryScope's stories, Deslopper's scientific papers and a novel are
 different things. And a model of next year may have other habits.
@@ -89,6 +90,12 @@ meaning, so read the old words beside the new ones. The answers differ from run 
 
 An earlier version of the prompt told the model only that good writers do all of this on purpose. It then
 kept both cases of "not X, but Y" it was shown. Asking what a reader would lose without the marked words worked better.
+
+This is also why the tab never offers "critique and rewrite the whole chapter" or a second round of polish.
+In SlopBench ([2612.40127](https://arxiv.org/abs/2612.40127)), sixteen rounds of whole-essay critique and
+revision looked like a clean win to frontier model judges (98 to 100% for Claude, 69 to 86% for GPT) while
+blinded human readers preferred the revised draft only 8.0% of the time. Keeping the unit small (one marked
+passage) and stopping after one pass leaves the judgment with the writer.
 
 ## Short sentences in a row
 

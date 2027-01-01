@@ -73,7 +73,7 @@ So the marks in WriterCraft ask questions. Did you mean three? Is this adverb do
 
 ## Beside other stories
 
-Seven studies of model prose, read for this program in December 2026, agree on less than you would think. Lists of forbidden words find next to nothing. What differs is larger. In one comparison of sixty thousand stories the narrator explained the theme in three model stories out of four, and in half of the human ones; feelings sat in throats and chests and were hardly ever called by name; the hero made peace with things at the end. Another study found that people cut from one thought to the next where a model builds a bridge.
+Eight studies of model prose, read for this program in December 2026, agree on less than you would think. Lists of forbidden words find next to nothing. What differs is larger. In one comparison of sixty thousand stories the narrator explained the theme in three model stories out of four, and in half of the human ones; feelings sat in throats and chests and were hardly ever called by name; the hero made peace with things at the end. Another study found that people cut from one thought to the next where a model builds a bridge.
 
 The tab "Compare" puts your chapter beside fourteen stories by people such as Poe, Chekhov and Mansfield, and shows where it falls outside their range. Falling outside is allowed. They are old, and they were not writing your book. If you would rather be measured against somebody else, give it a text of your own choice.
 
@@ -92,6 +92,14 @@ Some work suits the machine well.
 **First drafts of prose you do not care about.** Everyone has some: the blurb, the grant form.
 
 And some work does not. If you let the machine draft the scene you were avoiding, you lose the reason for the avoidance, which was probably the scene. In this program a model's draft never enters your text by itself. It appears beside the page and you decide, one paragraph at a time, whether any of it is yours.
+
+## Why you do not let it polish twice
+
+The most tempting mistake with a language model is the loop: "critique this chapter, then rewrite it, then do it again until it shines." Both halves of that loop share the same taste.
+
+In December 2026, Su Hyeong Lee, Jordan Fisher and Ben Levinstein tested this on fifty open-ended essays in a benchmark they called SlopBench. Each essay went through sixteen rounds of whole-essay critique and revision. When frontier models judged the result against the first draft, Claude judges chose the sixteen-round rewrite in 98 to 100 percent of comparisons, and GPT judges chose it in 69 to 86 percent. Two hundred and seventy-three blinded human readers chose it in 8.0 percent. The rest of the time, the readers preferred the unpolished start.
+
+Each pass traded voice for defensive thoroughness and padded transitions. To a model judge that looks like progress; to a reader it is the smell of the machine. That is why WriterCraft asks about one marked passage once, and never asks a model to score a chapter or pick a winner.
 
 ## Facts, and the honest gap
 
@@ -122,7 +130,8 @@ If that skeleton still tells you where you are and who is speaking, the page is 
 ## Sources
 
 - Dmitry Kobak, Rita Gonzalez-Marquez, Emoke-Agnes Horvat and Jan Lause, "Delving into LLM-assisted writing in biomedical publications through excess vocabulary", [arXiv:2406.07016](https://arxiv.org/abs/2406.07016). Versions of the paper give the lower bound as 10 or 13.5 percent.
-- Jenna Russell and others, StoryScope, [arXiv:2604.03136](https://arxiv.org/abs/2604.03136), for the figures on stories. The other six papers are listed in the program's `docs/PROSE_RULES.md`.
+- Jenna Russell and others, StoryScope, [arXiv:2604.03136](https://arxiv.org/abs/2604.03136), for the figures on stories. The other seven papers are listed in the program's `docs/PROSE_RULES.md`.
+- Su Hyeong Lee, Jordan Fisher and Ben Levinstein, "When Models Prefer What Humans Strongly Reject: Revision in Open-Ended Domains" (SlopBench), [arXiv:2612.40127](https://arxiv.org/abs/2612.40127), December 2026.
 - Weixin Liang and others, "GPT detectors are biased against non-native English writers", *Patterns* 4(7), 2023.
 - Charles Dickens, *Bleak House*, chapter 1.
 - Aristotle, *Rhetoric*, book 1, chapter 2.

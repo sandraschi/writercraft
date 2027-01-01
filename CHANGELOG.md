@@ -12,6 +12,9 @@
   eight words, and three short sentences that open with the same word. A model may not answer such a
   mark with "keep" or "cut": it has to join the sentences. A rough draft is checked before you see it,
   and the model joins its own runs; the draft says how many, and quotes what is left.
+- Documented SlopBench (`arXiv:2612.40127`) in `docs/PROSE_RULES.md`, the essay *Writing with a machine
+  in the room*, `HELP.md`, and a quiet note in the Revise advice pane explaining why advice runs on one
+  passage once rather than in whole-chapter loops.
 
 ## 0.6.0 - 2026-12-31
 

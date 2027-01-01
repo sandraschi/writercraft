@@ -125,6 +125,11 @@ impl Desk {
                 sh.jobs.check_model();
             }
         });
+        ui.label(style::dim(
+            &sh.p,
+            "One passage at a time, once. Models prefer their own repeated rewrites even when \
+             readers reject them.",
+        ));
         if !model.local {
             ui.label(style::dim(&sh.p, format!("{}. {where_to}", model.label)));
         }
